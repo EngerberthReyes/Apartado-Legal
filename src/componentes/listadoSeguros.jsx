@@ -328,7 +328,7 @@ const ListadoSeguros = ({
       <NotificacionEliminar
         weaActivaEliminar={weaActivaEliminar}
         index={nombreHover}
-        especialActivo={especialActivo}
+        especialActivo={especialActivo || eliminar.length > 0}
       />
 
       <section className={styles.contenedorActualizador}>
@@ -371,7 +371,7 @@ const ListadoSeguros = ({
           </button>
         </section>
 
-        {(esTablaGeneral || botones) && (
+        {!esTablaGeneral && botones && (
           <section
             style={{
               boxSizing: "border-box",
@@ -381,6 +381,7 @@ const ListadoSeguros = ({
               justifyContent: "center",
               gap: "0.75rem 1rem",
               minWidth: 0,
+              width: "20%",
               maxWidth: "100%",
             }}
           >
@@ -415,8 +416,8 @@ const ListadoSeguros = ({
           style={{
             margin: "0.5rem 0 0 0",
             padding: 0,
-            minWidth: 0,
             maxWidth: "100%",
+            minWidth: 0,
             overflowWrap: "anywhere",
           }}
         >
@@ -430,6 +431,8 @@ const ListadoSeguros = ({
           position: "relative",
           display: "flex",
           flexDirection: "column",
+          justifyContent: "center",
+          alignItems: "center",
           width: "100%",
           maxWidth: "100%",
           minWidth: 0,
@@ -437,11 +440,10 @@ const ListadoSeguros = ({
       >
         {isLoading && (
           <section
-            className="seccionLoading"
             style={{
               boxSizing: "border-box",
               position: "absolute",
-              inset: "12px 0px 0px 0px",
+              inset: "0px",
               zIndex: "20",
               display: "flex",
               justifyContent: "center",
@@ -477,165 +479,187 @@ const ListadoSeguros = ({
           </thead>
 
           <tbody className={`${styles.tbody} ${styles.cuerpoTabla}`}>
-            {elementosFiltradosAceptados.length > 0 ? (
-              elementosFiltradosAceptados.map((datosGet, rowIndex) => (
-                <tr
-                  className={styles.tr}
-                  key={datosGet.id_contrato ?? `seguro-${rowIndex}`}
-                  style={{ cursor: "pointer" }}
-                  onClick={() => handleClickId(datosGet.id_contrato)}
-                >
-                  <td
-                    className={`${styles.td} ${styles.borderNoneTd}`}
-                    onMouseEnter={() =>
-                      handleTdMouseEnter(rowIndex, "", datosGet.razon_social)
+            {elementosFiltradosAceptados.length > 0
+              ? elementosFiltradosAceptados.map((contrato, indice) => (
+                  <tr
+                    className={styles.tr}
+                    key={contrato.id_contrato}
+                    style={{ cursor: "pointer" }}
+                    onClick={() =>
+                      handleClickId(contrato.id_contrato, "vercontrato")
                     }
-                    onMouseLeave={punteroSinHover}
-                    style={{
-                      ...estiloCelda,
-                      backgroundColor:
-                        hoverTdIndex === rowIndex ? "#eeeeee45" : "transparent",
-                    }}
                   >
-                    {datosGet.razon_social}
-                  </td>
-                  <td
-                    className={`${styles.td} ${styles.borderNoneTd}`}
-                    onMouseEnter={() =>
-                      handleTdMouseEnter(rowIndex, "", datosGet.razon_social)
-                    }
-                    onMouseLeave={punteroSinHover}
-                    style={{
-                      ...estiloCelda,
-                      backgroundColor:
-                        hoverTdIndex === rowIndex ? "#eeeeee45" : "transparent",
-                    }}
-                  >
-                    {datosGet.tipo_contrato}
-                  </td>
-                  <td
-                    className={`${styles.td} ${styles.borderNoneTd}`}
-                    onMouseEnter={() =>
-                      handleTdMouseEnter(rowIndex, "", datosGet.razon_social)
-                    }
-                    onMouseLeave={punteroSinHover}
-                    style={{
-                      ...estiloCelda,
-                      backgroundColor:
-                        hoverTdIndex === rowIndex ? "#eeeeee45" : "transparent",
-                    }}
-                  >
-                    {datosGet.fecha_inicio}
-                  </td>
-                  <td
-                    className={`${styles.td} ${styles.borderNoneTd}`}
-                    onMouseEnter={() =>
-                      handleTdMouseEnter(rowIndex, "", datosGet.razon_social)
-                    }
-                    onMouseLeave={punteroSinHover}
-                    style={{
-                      ...estiloCelda,
-                      backgroundColor:
-                        hoverTdIndex === rowIndex ? "#eeeeee45" : "transparent",
-                      borderBottom: 0,
-                    }}
-                  >
-                    {datosGet.fecha_fin}
-                  </td>
-                  {!esTablaGeneral && (
-                    <>
-                      <td
-                        className={`${styles.td} ${styles.borderNoneTd}`}
-                        style={estiloCeldaAccion("#fde105")}
-                        onMouseEnter={() =>
-                          handleTdMouseEnter(
-                            rowIndex,
-                            "editarcontrato",
-                            datosGet.razon_social,
-                          )
-                        }
-                        onMouseLeave={punteroSinHover}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          handleClickId(datosGet.id_contrato, "editarcontrato");
-                        }}
-                      >
-                        <button
-                          type="button"
-                          style={estiloBotonAccion("#fde105", "black")}
-                        >
-                          Editar Contrato
-                        </button>
-                      </td>
-                      <td
-                        className={`${styles.td} ${styles.borderNoneTd}`}
-                        style={estiloCeldaAccion("#ff0000")}
-                        onMouseEnter={() =>
-                          handleTdMouseEnter(
-                            rowIndex,
-                            "eliminarcontrato",
-                            datosGet.razon_social,
-                          )
-                        }
-                        onMouseLeave={punteroSinHover}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          handleClickId(
-                            datosGet.id_contrato,
-                            "eliminarcontrato",
-                          );
-                        }}
-                      >
-                        <button
-                          type="button"
-                          style={estiloBotonAccion("#ff0000", "#000000")}
-                        >
-                          Eliminar Contrato
-                        </button>
-                      </td>
-                    </>
-                  )}
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td
-                  colSpan={columnasCount}
-                  style={{
-                    textAlign: "center",
-                    minHeight: "10rem",
-                    padding: "2rem 1rem",
-                    overflowWrap: "anywhere",
-                  }}
-                >
-                  {!isLoading && textFiltrado ? (
-                    <p
+                    <td
+                      className={`${styles.td} ${styles.borderNoneTd}`}
+                      onMouseEnter={() =>
+                        handleTdMouseEnter(
+                          indice,
+                          "vercontrato",
+                          contrato.razon_social,
+                        )
+                      }
+                      onMouseLeave={punteroSinHover}
                       style={{
-                        margin: 0,
-                        fontSize: "clamp(1.1rem, 2vw, 1.75rem)",
+                        ...estiloCelda,
+                        backgroundColor:
+                          hoverTdIndex === indice ? "#eeeeee45" : "transparent",
+                      }}
+                    >
+                      {contrato.razon_social}
+                    </td>
+                    <td
+                      className={`${styles.td} ${styles.borderNoneTd}`}
+                      onMouseEnter={() =>
+                        handleTdMouseEnter(
+                          indice,
+                          "vercontrato",
+                          contrato.razon_social,
+                        )
+                      }
+                      onMouseLeave={punteroSinHover}
+                      style={{
+                        ...estiloCelda,
+                        backgroundColor:
+                          hoverTdIndex === indice ? "#eeeeee45" : "transparent",
+                      }}
+                    >
+                      {contrato.categoria_empresa}
+                    </td>
+                    <td
+                      className={`${styles.td} ${styles.borderNoneTd}`}
+                      onMouseEnter={() =>
+                        handleTdMouseEnter(
+                          indice,
+                          "vercontrato",
+                          contrato.razon_social,
+                        )
+                      }
+                      onMouseLeave={punteroSinHover}
+                      style={{
+                        ...estiloCelda,
+                        backgroundColor:
+                          hoverTdIndex === indice ? "#eeeeee45" : "transparent",
+                      }}
+                    >
+                      {contrato.fecha_inicio}
+                    </td>
+                    <td
+                      className={`${styles.td} ${styles.borderNoneTd}`}
+                      onMouseEnter={() =>
+                        handleTdMouseEnter(
+                          indice,
+                          "vercontrato",
+                          contrato.razon_social,
+                        )
+                      }
+                      onMouseLeave={punteroSinHover}
+                      style={{
+                        ...estiloCelda,
+                        backgroundColor:
+                          hoverTdIndex === indice ? "#eeeeee45" : "transparent",
+                      }}
+                    >
+                      {contrato.fecha_fin}
+                    </td>
+
+                    {!esTablaGeneral && (
+                      <>
+                        <td
+                          className={`${styles.td} ${styles.borderNoneTd}`}
+                          style={estiloCeldaAccion("#fde105")}
+                          onMouseEnter={() =>
+                            handleTdMouseEnter(
+                              indice,
+                              "editarcontrato",
+                              contrato.razon_social,
+                            )
+                          }
+                          onMouseLeave={punteroSinHover}
+                        >
+                          <button
+                            type="button"
+                            style={estiloBotonAccion("#fde105", "black")}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleClickId(
+                                contrato.id_contrato,
+                                "editarcontrato",
+                              );
+                            }}
+                          >
+                            Editar Seguro
+                          </button>
+                        </td>
+                        <td
+                          className={`${styles.td} ${styles.borderNoneTd}`}
+                          style={estiloCeldaAccion("#ff0000")}
+                          onMouseEnter={() =>
+                            handleTdMouseEnter(
+                              indice,
+                              "eliminarcontrato",
+                              contrato.razon_social,
+                            )
+                          }
+                          onMouseLeave={punteroSinHover}
+                        >
+                          <button
+                            type="button"
+                            style={estiloBotonAccion("#ff0000", "#000000")}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleClickId(
+                                contrato.id_contrato,
+                                "eliminarcontrato",
+                              );
+                            }}
+                          >
+                            Eliminar Seguro
+                          </button>
+                        </td>
+                      </>
+                    )}
+                  </tr>
+                ))
+              : !isLoading && (
+                  <tr>
+                    <td
+                      colSpan={columnasCount}
+                      style={{
+                        textAlign: "center",
+                        minHeight: "10rem",
                         overflowWrap: "anywhere",
                       }}
                     >
-                      Sin Resultados Para: &quot;
-                      {textFiltrado.length > 16
-                        ? `${textFiltrado.substring(0, 16)}...`
-                        : textFiltrado}
-                      &quot;
-                    </p>
-                  ) : (
-                    <p
-                      style={{
-                        margin: 0,
-                        fontSize: "clamp(1.1rem, 2vw, 1.75rem)",
-                        overflowWrap: "anywhere",
-                      }}
-                    >
-                      Sin Registro de Contratos en Seguros...
-                    </p>
-                  )}
-                </td>
-              </tr>
-            )}
+                      {textFiltrado ? (
+                        <p
+                          style={{
+                            margin: 0,
+                            padding: "1rem",
+                            fontSize: "clamp(1.1rem, 2vw, 1.75rem)",
+                            overflowWrap: "anywhere",
+                          }}
+                        >
+                          Sin Resultados Para: &quot;
+                          {textFiltrado.length > 16
+                            ? `${textFiltrado.substring(0, 16)}...`
+                            : textFiltrado}
+                          &quot;
+                        </p>
+                      ) : (
+                        <p
+                          style={{
+                            margin: 0,
+                            padding: "1rem",
+                            fontSize: "clamp(1.1rem, 2vw, 1.75rem)",
+                            overflowWrap: "anywhere",
+                          }}
+                        >
+                          Sin Registro de Contratos en Seguros...
+                        </p>
+                      )}
+                    </td>
+                  </tr>
+                )}
           </tbody>
         </table>
       </section>

@@ -318,6 +318,7 @@ const ListadoSeguros = ({
               justifyContent: "center",
               gap: "0.75rem 1rem",
               minWidth: 0,
+              width: "20%",
               maxWidth: "100%",
             }}
           >

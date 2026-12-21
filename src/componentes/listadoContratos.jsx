@@ -15,7 +15,6 @@ import {
   EditarContrato,
   EliminarContrato,
 } from "./RUD/visualizar-editar-eliminar.jsx";
-import { ListadoSeguros } from "./listadoSeguros.jsx";
 
 const MAX_TIPO_CONTRATO_SERVICIO = 3;
 
@@ -27,8 +26,8 @@ const CAMPOS_BUSQUEDA = [
 ];
 
 const COLUMNAS = [
-  { campo: "razon_social", titulo: "Servicio Contratado" },
-  { campo: "tipo_contrato", titulo: "Tipo de Servicio Contratado" },
+  { campo: "razon_social", titulo: "Contrato / Razón Social" },
+  { campo: "categoria_empresa", titulo: "Tipo / Categoría" },
   { campo: "fecha_inicio", titulo: "Fecha de Inicio" },
   { campo: "fecha_fin", titulo: "Fecha de Fin" },
 ];
@@ -107,7 +106,7 @@ const ListadoContratos = ({
   const [modalAbierto, setModalAbierto] = useState(false);
   const [filaHover, setFilaHover] = useState(null);
   const [empresaHover, setEmpresaHover] = useState("");
-  const [listadoDeServicios, setListadoDeServicios] = useState(true);
+  const [listadoDeServicios, setListadoDeServicios] = useState(false);
   const [listadoDeSeguros, setListadoDeSeguros] = useState(false);
 
   const [visualizarLocal, setVisualizarLocal] = useState(false);
@@ -118,6 +117,8 @@ const ListadoContratos = ({
   const [weaActivaEliminarLocal, setWeaActivaEliminarLocal] = useState(false);
 
   const timerEliminarRef = useRef(null);
+
+  const esListadoGeneral = !listadoDeServicios && !listadoDeSeguros;
 
   const esVistaGeneral = Boolean(
     contenedorTabla?.classList.contains(styles.contenedorTablaGeneral),
@@ -167,13 +168,27 @@ const ListadoContratos = ({
     };
   }, []);
 
+  const coincideFiltroPestana = useCallback(
+    (idTipoContrato) => {
+      const tipo = Number(idTipoContrato);
+      if (listadoDeServicios) {
+        return tipo <= MAX_TIPO_CONTRATO_SERVICIO;
+      }
+      if (listadoDeSeguros) {
+        return tipo > MAX_TIPO_CONTRATO_SERVICIO;
+      }
+      return true;
+    },
+    [listadoDeServicios, listadoDeSeguros],
+  );
+
   const elementosFiltrados = useMemo(() => {
     const termino = (textFiltrado ?? "").toLowerCase();
 
     return (datosIniciales ?? [])
       .filter(
         (elemento) =>
-          Number(elemento.id_tipo_contrato) <= MAX_TIPO_CONTRATO_SERVICIO &&
+          coincideFiltroPestana(elemento.id_tipo_contrato) &&
           CAMPOS_BUSQUEDA.some((campo) =>
             String(elemento[campo] ?? "")
               .toLowerCase()
@@ -181,7 +196,7 @@ const ListadoContratos = ({
           ),
       )
       .reverse();
-  }, [datosIniciales, textFiltrado]);
+  }, [datosIniciales, textFiltrado, coincideFiltroPestana]);
 
   const hayFilas = elementosFiltrados.length > 0;
 
@@ -217,7 +232,7 @@ const ListadoContratos = ({
   const obtenerContrato = async (id) => {
     const localMatch = (datosIniciales ?? []).filter(
       (c) =>
-        Number(c.id_tipo_contrato) <= MAX_TIPO_CONTRATO_SERVICIO &&
+        coincideFiltroPestana(c.id_tipo_contrato) &&
         Number(c.id_contrato) === Number(id),
     );
 
@@ -226,7 +241,7 @@ const ListadoContratos = ({
       const lista = Array.isArray(data) ? data : data ? [data] : [];
       const filtrados = lista.filter(
         (c) =>
-          Number(c.id_tipo_contrato) <= MAX_TIPO_CONTRATO_SERVICIO &&
+          coincideFiltroPestana(c.id_tipo_contrato) &&
           Number(c.id_contrato) === Number(id),
       );
       return filtrados.length > 0 ? filtrados : localMatch;
@@ -322,17 +337,29 @@ const ListadoContratos = ({
     }
   };
 
-  const mostrarServicios = () => {
+  const alternarServicios = () => {
     salirHover();
-    setListadoDeServicios(true);
     setListadoDeSeguros(false);
+    setListadoDeServicios((prev) => !prev);
   };
 
-  const mostrarSeguros = () => {
+  const alternarSeguros = () => {
     salirHover();
     setListadoDeServicios(false);
-    setListadoDeSeguros(true);
+    setListadoDeSeguros((prev) => !prev);
   };
+
+  const textoBotonActualizar = listadoDeServicios
+    ? "Actualizar Lista de Servicios"
+    : listadoDeSeguros
+      ? "Actualizar Lista de Seguros"
+      : "Actualizar Lista General";
+
+  const textoSinRegistros = listadoDeServicios
+    ? "Sin Registro de Contratos en Servicios..."
+    : listadoDeSeguros
+      ? "Sin Registro de Contratos en Seguros..."
+      : "Sin Registro de Contratos...";
 
   const mensajeVacio = textFiltrado ? (
     <p
@@ -358,7 +385,7 @@ const ListadoContratos = ({
         overflowWrap: "anywhere",
       }}
     >
-      Sin Registro de Contratos en Servicios...
+      {textoSinRegistros}
     </p>
   );
 
@@ -408,7 +435,11 @@ const ListadoContratos = ({
           <section className={styles.contenedorInformacion}>
             <section className={styles.contenedorTitulo}>
               <h1 className={styles.tituloContratos}>
-                Nuevo Contrato [Servicios y Seguros]
+                {esListadoGeneral
+                  ? "Contratos [General: Servicios y Seguros]"
+                  : listadoDeServicios
+                    ? "Contratos en Servicios"
+                    : "Contratos en Seguros"}
               </h1>
               <button
                 type="button"
@@ -420,278 +451,245 @@ const ListadoContratos = ({
               </button>
             </section>
 
-            {listadoDeServicios ? (
-              <>
-                <section className={styles.contenedorActualizador}>
-                  <section
-                    style={{
-                      boxSizing: "border-box",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "0.55rem",
-                      minWidth: 0,
-                      maxWidth: "100%",
-                    }}
-                  >
-                    <p
-                      style={{
-                        margin: 0,
-                        padding: 0,
-                        minWidth: 0,
-                        maxWidth: "100%",
-                        overflowWrap: "anywhere",
-                      }}
-                    >
-                      Recargue la Lista Presionando Enter.
-                    </p>
-                    <button
-                      type="button"
-                      className={styles.boton}
-                      style={{
-                        width: "100%",
-                        maxWidth: "min(100%, 17.5rem)",
-                        minHeight: "2.85rem",
-                        fontSize: "clamp(0.92rem, 1.15vw, 1.05rem)",
-                        display: "flex",
-                        justifyContent: "center",
-                        alignItems: "center",
-                      }}
-                      onClick={loadingData}
-                    >
-                      Actualizar Lista de Servicios
-                    </button>
-                  </section>
+            <section className={styles.contenedorActualizador}>
+              <section
+                style={{
+                  boxSizing: "border-box",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "0.55rem",
+                  minWidth: 0,
+                  maxWidth: "100%",
+                }}
+              >
+                <p
+                  style={{
+                    margin: 0,
+                    padding: 0,
+                    minWidth: 0,
+                    maxWidth: "100%",
+                    overflowWrap: "anywhere",
+                  }}
+                >
+                  Recargue la Lista Presionando Enter.
+                </p>
+                <button
+                  type="button"
+                  className={styles.boton}
+                  style={{
+                    width: "100%",
+                    maxWidth: "min(100%, 17.5rem)",
+                    minHeight: "2.85rem",
+                    fontSize: "clamp(0.92rem, 1.15vw, 1.05rem)",
+                    display: "flex",
+                    justifyContent: "center",
+                    alignItems: "center",
+                  }}
+                  onClick={loadingData}
+                >
+                  {textoBotonActualizar}
+                </button>
+              </section>
 
-                  {mostrarAcciones && botones && (
-                    <section
-                      style={{
-                        boxSizing: "border-box",
-                        display: "flex",
-                        flexWrap: "wrap",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: "0.75rem 1rem",
-                        minWidth: 0,
-                        maxWidth: "100%",
-                      }}
-                    >
-                      <button
-                        type="button"
-                        className={`${styles.boton} ${
-                          listadoDeServicios ? styles.botonPestanaActiva : ""
-                        }`}
-                        style={estiloBotonPestana()}
-                        onClick={mostrarServicios}
-                      >
-                        Servicios
-                      </button>
-                      <button
-                        type="button"
-                        className={`${styles.boton} ${
-                          listadoDeSeguros ? styles.botonPestanaActiva : ""
-                        }`}
-                        style={estiloBotonPestana()}
-                        onClick={mostrarSeguros}
-                      >
-                        Seguros
-                      </button>
-                    </section>
-                  )}
-
-                  <BuscadorContratos textosFiltrados={setTextosFiltrados} />
-                </section>
-
-                {esVistaGeneral && (
-                  <p
-                    style={{
-                      margin: "0.5rem 0 0 0",
-                      padding: 0,
-                      maxWidth: "100%",
-                      minWidth: 0,
-                      overflowWrap: "anywhere",
-                    }}
-                  >
-                    Registros Encontrados: {elementosFiltrados.length}
-                  </p>
-                )}
-
+              {mostrarAcciones && botones && (
                 <section
                   style={{
                     boxSizing: "border-box",
-                    position: "relative",
                     display: "flex",
-                    flexDirection: "column",
-                    justifyContent: "center",
+                    flexWrap: "wrap",
                     alignItems: "center",
-                    width: "100%",
-                    maxWidth: "100%",
+                    justifyContent: "center",
+                    gap: "0.75rem 1rem",
                     minWidth: 0,
+                    width: "20%",
+                    maxWidth: "100%",
                   }}
                 >
-                  {isLoading && (
-                    <section
-                      style={{
-                        boxSizing: "border-box",
-                        position: "absolute",
-                        inset: "0px",
-                        zIndex: "20",
-                        display: "flex",
-                        justifyContent: "center",
-                        width: "100%",
-                        minWidth: "0px",
-                        backgroundColor: "rgba(0, 0, 0, 0.78)",
-                      }}
-                    >
-                      <LoadingLista />
-                    </section>
-                  )}
+                  <button
+                    type="button"
+                    className={`${styles.boton} ${
+                      listadoDeServicios ? styles.botonPestanaActiva : ""
+                    }`}
+                    style={estiloBotonPestana()}
+                    onClick={alternarServicios}
+                  >
+                    Servicios
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.boton} ${
+                      listadoDeSeguros ? styles.botonPestanaActiva : ""
+                    }`}
+                    style={estiloBotonPestana()}
+                    onClick={alternarSeguros}
+                  >
+                    Seguros
+                  </button>
+                </section>
+              )}
 
-                  <table className={`tabla ${styles.tabla}`}>
-                    <thead className={styles.thead}>
-                      <tr
-                        className={styles.tr}
-                        style={
-                          hayFilas ? { backgroundColor: "#fde105" } : undefined
-                        }
-                      >
-                        {COLUMNAS.map(({ campo, titulo }) => (
-                          <th key={campo} className={styles.th}>
-                            {titulo}
-                          </th>
-                        ))}
-                        {mostrarAcciones && (
-                          <th className={styles.th} colSpan="2">
-                            Registros Encontrados: {elementosFiltrados.length}
-                          </th>
-                        )}
-                      </tr>
-                    </thead>
+              <BuscadorContratos textosFiltrados={setTextosFiltrados} />
+            </section>
 
-                    <tbody className={`${styles.tbody} ${styles.cuerpoTabla}`}>
-                      {hayFilas
-                        ? elementosFiltrados.map((contrato, indice) => (
-                            <tr
-                              className={styles.tr}
-                              key={contrato.id_contrato}
-                              style={{ cursor: "pointer" }}
-                              onClick={() => verContrato(contrato.id_contrato)}
+            {esVistaGeneral && (
+              <p
+                style={{
+                  margin: "0.5rem 0 0 0",
+                  padding: 0,
+                  maxWidth: "100%",
+                  minWidth: 0,
+                  overflowWrap: "anywhere",
+                }}
+              >
+                Registros Encontrados: {elementosFiltrados.length}
+              </p>
+            )}
+
+            <section
+              style={{
+                boxSizing: "border-box",
+                position: "relative",
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "center",
+                alignItems: "center",
+                width: "100%",
+                maxWidth: "100%",
+                minWidth: 0,
+              }}
+            >
+              {isLoading && (
+                <section
+                  style={{
+                    boxSizing: "border-box",
+                    position: "absolute",
+                    inset: "0px",
+                    zIndex: "20",
+                    display: "flex",
+                    justifyContent: "center",
+                    width: "100%",
+                    minWidth: "0px",
+                    backgroundColor: "rgba(0, 0, 0, 0.78)",
+                  }}
+                >
+                  <LoadingLista />
+                </section>
+              )}
+
+              <table className={`tabla ${styles.tabla}`}>
+                <thead className={styles.thead}>
+                  <tr
+                    className={styles.tr}
+                    style={
+                      hayFilas ? { backgroundColor: "#fde105" } : undefined
+                    }
+                  >
+                    {COLUMNAS.map(({ campo, titulo }) => (
+                      <th key={campo} className={styles.th}>
+                        {titulo}
+                      </th>
+                    ))}
+                    {mostrarAcciones && (
+                      <th className={styles.th} colSpan="2">
+                        Registros Encontrados: {elementosFiltrados.length}
+                      </th>
+                    )}
+                  </tr>
+                </thead>
+
+                <tbody className={`${styles.tbody} ${styles.cuerpoTabla}`}>
+                  {hayFilas
+                    ? elementosFiltrados.map((contrato, indice) => (
+                        <tr
+                          className={styles.tr}
+                          key={contrato.id_contrato}
+                          style={{ cursor: "pointer" }}
+                          onClick={() => verContrato(contrato.id_contrato)}
+                        >
+                          {COLUMNAS.map(({ campo }) => (
+                            <td
+                              key={campo}
+                              className={`${styles.td} ${styles.borderNoneTd}`}
+                              onMouseEnter={() => entrarFila(indice)}
+                              onMouseLeave={salirHover}
+                              style={{
+                                ...estiloCelda,
+                                backgroundColor:
+                                  filaHover === indice
+                                    ? "#eeeeee45"
+                                    : "transparent",
+                              }}
                             >
-                              {COLUMNAS.map(({ campo }) => (
-                                <td
-                                  key={campo}
-                                  className={`${styles.td} ${styles.borderNoneTd}`}
-                                  onMouseEnter={() => entrarFila(indice)}
-                                  onMouseLeave={salirHover}
-                                  style={{
-                                    ...estiloCelda,
-                                    backgroundColor:
-                                      filaHover === indice
-                                        ? "#eeeeee45"
-                                        : "transparent",
+                              {contrato[campo]}
+                            </td>
+                          ))}
+
+                          {mostrarAcciones && (
+                            <>
+                              <td
+                                className={`${styles.td} ${styles.borderNoneTd}`}
+                                style={estiloCeldaAccion("#fde105")}
+                                onMouseEnter={() =>
+                                  entrarAccion(indice, "editar")
+                                }
+                                onMouseLeave={salirHover}
+                              >
+                                <button
+                                  type="button"
+                                  style={estiloBotonAccion("#fde105", "black")}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    editarContrato(contrato.id_contrato);
                                   }}
                                 >
-                                  {contrato[campo]}
-                                </td>
-                              ))}
-
-                              {mostrarAcciones && (
-                                <>
-                                  <td
-                                    className={`${styles.td} ${styles.borderNoneTd}`}
-                                    style={estiloCeldaAccion("#fde105")}
-                                    onMouseEnter={() =>
-                                      entrarAccion(indice, "editar")
-                                    }
-                                    onMouseLeave={salirHover}
-                                  >
-                                    <button
-                                      type="button"
-                                      style={estiloBotonAccion(
-                                        "#fde105",
-                                        "black",
-                                      )}
-                                      onClick={(event) => {
-                                        event.stopPropagation();
-                                        editarContrato(contrato.id_contrato);
-                                      }}
-                                    >
-                                      Editar Contrato
-                                    </button>
-                                  </td>
-                                  <td
-                                    className={`${styles.td} ${styles.borderNoneTd}`}
-                                    style={estiloCeldaAccion("#ff0000")}
-                                    onMouseEnter={() =>
-                                      entrarAccion(indice, "eliminar")
-                                    }
-                                    onMouseLeave={salirHover}
-                                  >
-                                    <button
-                                      type="button"
-                                      style={estiloBotonAccion(
-                                        "#ff0000",
-                                        "#000000",
-                                      )}
-                                      onClick={(event) => {
-                                        event.stopPropagation();
-                                        eliminarContrato(contrato.id_contrato);
-                                      }}
-                                    >
-                                      Eliminar Contrato
-                                    </button>
-                                  </td>
-                                </>
-                              )}
-                            </tr>
-                          ))
-                        : !isLoading && (
-                            <tr>
-                              <td
-                                colSpan={
-                                  COLUMNAS.length + (mostrarAcciones ? 2 : 0)
-                                }
-                                style={{
-                                  textAlign: "center",
-                                  minHeight: "10rem",
-                                  overflowWrap: "anywhere",
-                                }}
-                              >
-                                {mensajeVacio}
+                                  Editar Contrato
+                                </button>
                               </td>
-                            </tr>
+                              <td
+                                className={`${styles.td} ${styles.borderNoneTd}`}
+                                style={estiloCeldaAccion("#ff0000")}
+                                onMouseEnter={() =>
+                                  entrarAccion(indice, "eliminar")
+                                }
+                                onMouseLeave={salirHover}
+                              >
+                                <button
+                                  type="button"
+                                  style={estiloBotonAccion(
+                                    "#ff0000",
+                                    "#000000",
+                                  )}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    eliminarContrato(contrato.id_contrato);
+                                  }}
+                                >
+                                  Eliminar Contrato
+                                </button>
+                              </td>
+                            </>
                           )}
-                    </tbody>
-                  </table>
-                </section>
-              </>
-            ) : (
-              <ListadoSeguros
-                setVisualizar={setVisualizar}
-                setEditar={setEditar}
-                setWeaActiva={setWeaActiva}
-                setWeaActivaEditar={setWeaActivaEditar}
-                setWeaActivaEliminar={setWeaActivaEliminar}
-                visualizar={visualizar}
-                editar={editar}
-                setEliminar={setEliminar}
-                setTextosFiltrados={setTextosFiltrados}
-                textFiltrado={textFiltrado}
-                especialActivo={especialActivo}
-                datosIniciales={datosIniciales}
-                isLoading={isLoading}
-                botones={botones}
-                eliminar={eliminar}
-                buttonText={buttonText}
-                listadoDeServicios={listadoDeServicios}
-                listadoDeSeguros={listadoDeSeguros}
-                listadoServiciosBoton={mostrarServicios}
-                listadoSegurosBoton={mostrarSeguros}
-                setListadoDeServicios={setListadoDeServicios}
-                contenedorTabla={contenedorTabla}
-                setListadoDeSeguros={setListadoDeSeguros}
-                loadingData={loadingData}
-              />
-            )}
+                        </tr>
+                      ))
+                    : !isLoading && (
+                        <tr>
+                          <td
+                            colSpan={
+                              COLUMNAS.length + (mostrarAcciones ? 2 : 0)
+                            }
+                            style={{
+                              textAlign: "center",
+                              minHeight: "10rem",
+                              overflowWrap: "anywhere",
+                            }}
+                          >
+                            {mensajeVacio}
+                          </td>
+                        </tr>
+                      )}
+                </tbody>
+              </table>
+            </section>
           </section>
         </section>
       </section>

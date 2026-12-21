@@ -1,9 +1,8 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import useSWR from "swr";
 import stylesBusqueda from "./style-busqueda.module.css";
-import Loading from "./loading.jsx";
 
 const fetcher = async (url) => {
   const response = await fetch(url);
@@ -13,7 +12,13 @@ const fetcher = async (url) => {
   return response.json();
 };
 
-const normalizarTexto = (texto) => (texto ?? "").toString().toLowerCase();
+const normalizarTexto = (texto) =>
+  (texto ?? "")
+    .toString()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 
 const BuscadorContratos = ({ textosFiltrados }) => {
   const [valor, setValor] = useState("");
@@ -24,6 +29,7 @@ const BuscadorContratos = ({ textosFiltrados }) => {
 
   const { data, error, isLoading } = useSWR("/API/ctss_contratos", fetcher, {
     refreshInterval: 5000,
+    keepPreviousData: true,
   });
 
   const notificarFiltro = useCallback(
@@ -42,14 +48,25 @@ const BuscadorContratos = ({ textosFiltrados }) => {
     notificarFiltro(nuevoValor);
   };
 
-  const seleccionarSugerencia = (textoSeleccionado) => {
-    setValor(textoSeleccionado);
+  const limpiarBusqueda = () => {
+    setValor("");
     setMostrarContenido(false);
-    notificarFiltro(textoSeleccionado);
+    notificarFiltro("");
+    inputRef.current?.focus();
   };
 
+  const seleccionarSugerencia = useCallback(
+    (textoSeleccionado) => {
+      const textoLimpio = (textoSeleccionado ?? "").toString().trim();
+      setValor(textoLimpio);
+      setMostrarContenido(false);
+      notificarFiltro(textoLimpio);
+    },
+    [notificarFiltro],
+  );
+
   const letraPresionada = (event) => {
-    if (event.key === "Enter" || event.key === "Escape") {
+    if (event.key === "Escape") {
       setMostrarContenido(false);
     }
   };
@@ -67,55 +84,41 @@ const BuscadorContratos = ({ textosFiltrados }) => {
     };
   }, []);
 
-  if (error) {
-    return (
-      <section className={stylesBusqueda.contenedorPrincipal}>
-        <p className={stylesBusqueda.elemento}>
-          Error al cargar las predicciones de los registros.
-        </p>
-      </section>
-    );
-  }
+  const elementosFiltrados = useMemo(() => {
+    const listaContratos = Array.isArray(data)
+      ? data
+      : Array.isArray(data?.data)
+        ? data.data
+        : [];
 
-  if (isLoading || !data) {
-    return <Loading />;
-  }
+    const termino = normalizarTexto(valor);
 
-  const listaContratos = Array.isArray(data)
-    ? data
-    : Array.isArray(data?.data)
-      ? data.data
-      : [];
+    return listaContratos.filter((item) => {
+      if (Number(item?.id_tipo_contrato) > 3) return false;
+      if (!termino) return true;
 
-  const termino = valor.trim().toLowerCase();
-
-  const elementosFiltrados = listaContratos.filter((item) => {
-    if (Number(item?.id_tipo_contrato) > 3) return false;
-    if (!termino) return true;
-
-    return (
-      normalizarTexto(item?.razon_social).includes(termino) ||
-      normalizarTexto(item?.categoria_empresa).includes(termino)
-    );
-  });
+      return (
+        normalizarTexto(item?.razon_social).includes(termino) ||
+        normalizarTexto(item?.categoria_empresa).includes(termino)
+      );
+    });
+  }, [data, valor]);
 
   return (
     <section
       ref={rootRef}
-      style={{ position: "relative" }}
       className={`contenedor-principal ${stylesBusqueda.contenedorPrincipal}`}
     >
-      <section
-        style={{
-          position: "relative",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "flex-start",
-          justifyContent: "flex-end",
-        }}
+      <label
+        htmlFor="input-buscador-contratos"
+        className={stylesBusqueda.etiqueta}
       >
-        <p style={{ fontSize: "15px" }}>Buscador de Contratos en Servicios:</p>
+        Buscador de Contratos en Servicios
+      </label>
+
+      <section className={stylesBusqueda.campoWrapper}>
         <input
+          id="input-buscador-contratos"
           ref={inputRef}
           type="text"
           className={`buscador ${stylesBusqueda.buscador}`}
@@ -128,57 +131,93 @@ const BuscadorContratos = ({ textosFiltrados }) => {
               setMostrarContenido(true);
             }
           }}
+          autoComplete="off"
         />
+
+        {valor && (
+          <button
+            type="button"
+            onClick={limpiarBusqueda}
+            className={stylesBusqueda.botonLimpiar}
+            aria-label="Limpiar búsqueda"
+          >
+            ✕
+          </button>
+        )}
       </section>
 
       {mostrarContenido && (
         <section
-          className={`container ${stylesBusqueda.container}`}
-          style={{
-            display: "block",
-            zIndex: 250,
-            top: "4.4rem",
-            background: "#eeeeeee8",
-            height: elementosFiltrados.length < 3 ? "auto" : "40vh",
-            overflow: "auto",
-          }}
+          className={`container ${stylesBusqueda.container} ${stylesBusqueda.containerAbierto}`}
+          role="listbox"
+          aria-label="Resultados de búsqueda"
         >
-          {elementosFiltrados.length === 0 ? (
-            <p className={stylesBusqueda.elemento}>Sin resultados.</p>
+          {isLoading && !data ? (
+            <p className={stylesBusqueda.estadoMensaje}>
+              Cargando contratos...
+            </p>
+          ) : error ? (
+            <p className={stylesBusqueda.estadoMensaje}>
+              Error al cargar las predicciones de los registros.
+            </p>
+          ) : elementosFiltrados.length === 0 ? (
+            <p
+              className={stylesBusqueda.estadoMensaje}
+              style={{
+                cursor: "default",
+              }}
+            >
+              Sin resultados.
+            </p>
           ) : (
-            elementosFiltrados.map((item, index) => (
-              <section key={item.id ?? `contrato-${index}`}>
-                <p
-                  className={`elemento ${stylesBusqueda.elemento}`}
-                  style={{ cursor: "pointer" }}
-                  onClick={() => seleccionarSugerencia(item.razon_social)}
-                >
-                  {item.razon_social}
-                </p>
-                <section>
-                  <p
-                    style={{ background: "#f2d709ab", color: "#000000" }}
-                    className={stylesBusqueda.elemento}
-                  >
-                    Tipo de Servicio:
-                  </p>
-                  <p
-                    style={{
-                      background: "#f2d709e8",
-                      color: "#000000",
-                      borderRadius: "5px",
-                      cursor: "pointer",
+            elementosFiltrados.map((item, index) => {
+              const razonSocial = item?.razon_social ?? "Sin razón social";
+              const categoria = item?.categoria_empresa ?? "Sin categoría";
+
+              return (
+                <section className={stylesBusqueda.campoWrapper}>
+                  <input
+                    id="input-buscador-contratos"
+                    ref={inputRef}
+                    type="text"
+                    className={`buscador ${stylesBusqueda.buscador} ${
+                      mostrarContenido ? stylesBusqueda.buscadorAbierto : ""
+                    }`}
+                    placeholder="Ej.: Razón social o tipo de servicio"
+                    value={valor}
+                    onChange={manejadorInput}
+                    onKeyDown={letraPresionada}
+                    onFocus={() => {
+                      if (valor.trim().length > 0) {
+                        setMostrarContenido(true);
+                      }
                     }}
-                    className={`elemento ${stylesBusqueda.elemento}`}
-                    onClick={() =>
-                      seleccionarSugerencia(item.categoria_empresa)
-                    }
-                  >
-                    {item.categoria_empresa}
-                  </p>
+                    autoComplete="off"
+                  />
+
+                  {valor && (
+                    <button
+                      type="button"
+                      onClick={limpiarBusqueda}
+                      className={stylesBusqueda.botonLimpiar}
+                      aria-label="Limpiar búsqueda"
+                    >
+                      ✕
+                    </button>
+                  )}
+
+                  {mostrarContenido && (
+                    <section
+                      className={`container ${stylesBusqueda.container} ${stylesBusqueda.containerAbierto}`}
+                      role="listbox"
+                      aria-label="Resultados de búsqueda"
+                    >
+                      {/* ...contenido de resultados... */}
+                    </section>
+                  )}
                 </section>
-              </section>
-            ))
+              );
+            })
           )}
         </section>
       )}
