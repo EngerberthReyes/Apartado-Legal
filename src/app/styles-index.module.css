@@ -162,6 +162,8 @@
 .contenedorGeneralDos > .contenedorInformacion {
   flex: 1.45 1 28rem;
   max-width: 100%;
+  top: 6rem;
+  position: sticky;
   min-width: 0;
 }
 
