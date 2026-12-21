@@ -17,8 +17,6 @@
     system-ui,
     -apple-system,
     sans-serif;
-  background: #0b0b0b url(../IMG/Banner/patron.png) center center / cover
-    no-repeat fixed;
   color: #eeeeee;
   position: relative;
   display: flex;

@@ -22,7 +22,7 @@
     sans-serif;
   font-weight: 600;
   color: #eeeeee;
-  background: #0b0b0b url(/IMG/Banner/patronDos.png) center center / cover
+  background: #0b0b0b url(/IMG/Banner/Contratos.png) center center / cover
     no-repeat fixed;
 }
 
@@ -130,7 +130,6 @@
   box-shadow: 0 0 18px rgba(255, 255, 255, 0.2);
 }
 
-/* Estructura principal con Flexbox: contrato a la izquierda, listado a la derecha */
 .contenedorGeneral {
   flex: 1 0 auto;
   display: flex;
