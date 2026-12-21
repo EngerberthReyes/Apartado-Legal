@@ -1,269 +1,303 @@
-import { useEffect, useState, useRef } from "react";
-import styles from "../../app/contratos/styles-contratos.module.css";
-import styleContenedorFixed from "../informacionModal.module.css";
-import Image from "next/image";
-import BuscadorContratosSeguros from "./buscadorContratosSeguros.jsx";
-import Loading from "../loading.jsx";
-import LoadingLista from "../loadingLista.jsx";
-import { useRouter } from "next/navigation";
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
 import axios from "axios";
-import { useForm } from "react-hook-form";
-import useSWR from "swr";
+import styles from "../../app/contratos/styles-contratos.module.css";
+import BuscadorContratosSeguros from "./buscadorContratosSeguros.jsx";
+import LoadingLista from "./loadingLista.jsx";
 import {
   NotificacionVisualizar,
   NotificacionEditar,
   NotificacionEliminar,
-} from "./notificaciones/notificaciones-amarillas.jsx";
+} from "./notificaciones/notificaciones-amarillas-dos.jsx";
 import {
   VisualizarContrato,
   EditarContrato,
   EliminarContrato,
-} from "./RUD/visualizar-editar-eliminar.jsx";
+} from "./RUD/visualizar-editar-eliminar-dos.jsx";
+
+const normalizarTexto = (valor) => (valor ?? "").toString().toLowerCase();
+
+const estiloCelda = {
+  boxSizing: "border-box",
+  maxWidth: "12rem",
+  minWidth: 0,
+  overflowWrap: "anywhere",
+  wordBreak: "break-word",
+};
+
+const estiloBotonPestana = (activa) => ({
+  boxSizing: "border-box",
+  flex: "1 1 7.5rem",
+  minWidth: 0,
+  maxWidth: "100%",
+  minHeight: "2.85rem",
+  padding: "0.6rem 0.9rem",
+  fontSize: "clamp(0.92rem, 1.15vw, 1.05rem)",
+  display: "flex",
+  justifyContent: "center",
+  alignItems: "center",
+  transform: activa ? "translateY(-4px)" : "translateY(0)",
+});
+
+const estiloBotonAccion = (color, texto) => ({
+  boxSizing: "border-box",
+  backgroundColor: color,
+  width: "100%",
+  maxWidth: "100%",
+  minWidth: 0,
+  minHeight: "3.25rem",
+  margin: 0,
+  padding: "0.7rem 0.9rem",
+  color: texto,
+  fontWeight: 700,
+  border: "none",
+  borderRadius: "0.45rem",
+  cursor: "pointer",
+  overflowWrap: "anywhere",
+});
+
+const estiloCeldaAccion = (color) => ({
+  boxSizing: "border-box",
+  backgroundColor: color,
+  padding: "0.35rem",
+  borderBottom: "none",
+  minWidth: 0,
+});
 
 const ListadoSeguros = ({
-  redireccionarNuevoContrato,
-  buttonText,
   contenedorTabla,
   setListadoDeServicios,
   setListadoDeSeguros,
   listadoDeServicios,
   listadoDeSeguros,
   loadingData,
-  datosIniciales,
+  datosIniciales = [],
   isLoading,
   botones,
   setTextosFiltrados,
-  textFiltrado,
+  textFiltrado = "",
 }) => {
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-    reset,
-  } = useForm();
   const [visualizar, setVisualizar] = useState(false);
   const [editar, setEditar] = useState([]);
   const [eliminar, setEliminar] = useState([]);
   const [especialActivo, setEspecialActivo] = useState(false);
+  const [modalAbierto, setModalAbierto] = useState(false);
+
   const [weaActiva, setWeaActiva] = useState(false);
   const [weaActivaEditar, setWeaActivaEditar] = useState(false);
   const [weaActivaEliminar, setWeaActivaEliminar] = useState(false);
 
-  useEffect(() => {
-    loadingData();
-  }, []);
-
-  const textosFiltrados = (cosas) => {
-    setTextosFiltrados(cosas);
-  };
-
   const [elementosFiltradosAceptados, setElementosFiltrados] = useState([]);
+  const [elementoSeleccionado, setElementoSeleccionado] = useState([]);
+  const [hoverTdIndex, setHoverTdIndex] = useState(null);
+  const [nombreHover, setNombreHover] = useState("");
 
-  const filtrarElementos = () => {
-    const elementosFiltrados = datosIniciales.filter((elemento) => {
-      if (elemento.id_tipo_contrato > 3) {
-        return (
-          elemento.razon_social
-            .toLowerCase()
-            .includes(textFiltrado.toLowerCase()) ||
-          elemento.categoria_empresa
-            .toLowerCase()
-            .includes(textFiltrado.toLowerCase()) ||
-          elemento.fecha_emision
-            .toLowerCase()
-            .includes(textFiltrado.toLowerCase())
-        );
-      } else {
+  const textosFiltrados = useCallback(
+    (cosas) => {
+      if (typeof setTextosFiltrados === "function") {
+        setTextosFiltrados(cosas);
+      }
+    },
+    [setTextosFiltrados],
+  );
+
+  const filtrarElementos = useCallback(() => {
+    const listaBase = Array.isArray(datosIniciales) ? datosIniciales : [];
+    const termino = normalizarTexto(textFiltrado).trim();
+
+    const filtrados = listaBase.filter((elemento) => {
+      if (Number(elemento?.id_tipo_contrato) <= 3) {
         return false;
       }
+      if (!termino) {
+        return true;
+      }
+      return (
+        normalizarTexto(elemento?.razon_social).includes(termino) ||
+        normalizarTexto(elemento?.categoria_empresa).includes(termino) ||
+        normalizarTexto(elemento?.fecha_inicio).includes(termino) ||
+        normalizarTexto(elemento?.fecha_fin).includes(termino)
+      );
     });
-    const elementosFiltradosReverse = elementosFiltrados.slice().reverse();
-    console.log(elementosFiltradosReverse);
-    setElementosFiltrados(elementosFiltradosReverse);
-  };
+
+    setElementosFiltrados(filtrados.slice().reverse());
+  }, [datosIniciales, textFiltrado]);
 
   useEffect(() => {
     filtrarElementos();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [datosIniciales, textFiltrado]);
+  }, [filtrarElementos]);
 
-  const [elementoSeleccionado, setElementoSeleccionado] = useState();
-  const [tumama, setTumama] = useState(false);
   const handleClick = () => {
-    setTumama(!tumama);
-    console.log("click");
+    setModalAbierto((prev) => !prev);
   };
 
   const handleClickId = async (id, alteracion) => {
-    let contratoData;
     try {
-      const respuesta = await axios.get(
-        `http://localhost:3000/api/ctss_contratos/${id}`
-      );
+      const respuesta = await axios.get(`/API/ctss_contratos/${id}`);
+      const listaRespuesta = Array.isArray(respuesta.data)
+        ? respuesta.data
+        : [];
 
-      contratoData = respuesta.data;
-
-      const contratoDataFiltrado = contratoData.filter(
+      const contratoFiltrado = listaRespuesta.filter(
         (elemento) =>
-          elemento.id_tipo_contrato > 3 && elemento.id_contrato === id
+          Number(elemento?.id_tipo_contrato) > 3 &&
+          Number(elemento?.id_contrato) === Number(id),
       );
-      console.log(contratoDataFiltrado);
-      contratoData = contratoDataFiltrado;
 
       if (alteracion === "editarcontrato") {
-        setEditar(contratoData);
+        setEditar(contratoFiltrado);
         setVisualizar(false);
         setEliminar([]);
-        handleClick();
+        setModalAbierto(true);
         setWeaActivaEditar(false);
-        console.log("Editando");
       } else if (alteracion === "eliminarcontrato") {
-        await axios.delete(`http://localhost:3000/api/ctss_demandas/${id}`);
-        setEliminar(contratoData);
-        loadingData();
+        await axios.delete(`/API/ctss_contratos/${id}`);
+        setEliminar(contratoFiltrado);
+        setEspecialActivo(true);
         setVisualizar(false);
         setEditar([]);
         setWeaActivaEliminar(false);
-        console.log("Eliminando");
-      } else if (alteracion === "visualizardemanda") {
-        let datosDemandas = await axios.get(
-          `http://localhost:3000/api/ctss_demandas_incidentes/${id}`
-        );
-
-        if (datosDemandas.data) {
-          setElementoSeleccionado(datosDemandas.data);
-          setVisualizar(true);
-          setEditar([]);
-          setEliminar([]);
-          handleClick();
+        if (typeof loadingData === "function") {
+          loadingData();
         }
+      } else {
+        setElementoSeleccionado(contratoFiltrado);
+        setVisualizar(true);
+        setEditar([]);
+        setEliminar([]);
+        setModalAbierto(true);
       }
     } catch (error) {
       console.error("Error al obtener la información del elemento:", error);
     }
   };
 
-  const [hoverTdIndex, sethoverTdIndex] = useState(null);
-  const [index, setIndex] = useState([]);
-  const [weaArray, setWeaArray] = useState([]);
-  const handleTdMouseEnter = (index, alteracion, weaArray) => {
-    let arrayIndex = elementosFiltradosAceptados.findIndex(
-      (empresa) => empresa.razon_social === weaArray
-    );
-    setWeaArray(weaArray);
-    if (arrayIndex !== -1) {
-      // Se puede Cambiar si se elimina la parte del <=, ahora esta en modo todos los contratos asi esten repetidos
-      if (index === arrayIndex || arrayIndex <= index) {
-        sethoverTdIndex(index);
-        setWeaActiva(true);
-        setIndex(elementosFiltradosAceptados[index].razon_social);
-      }
+  const handleTdMouseEnter = (filaIndex, alteracion, razonSocial) => {
+    const fila = elementosFiltradosAceptados[filaIndex];
+    if (!fila) return;
+
+    setHoverTdIndex(filaIndex);
+    setNombreHover(razonSocial ?? fila.razon_social ?? "");
+
+    if (alteracion === "editarcontrato") {
+      setWeaActivaEditar(true);
+      setWeaActiva(false);
+      setWeaActivaEliminar(false);
+    } else if (alteracion === "eliminarcontrato") {
+      setWeaActivaEliminar(true);
+      setWeaActiva(false);
+      setWeaActivaEditar(false);
     } else {
-      if (alteracion === "editarcontrato") {
-        setWeaActivaEditar(true);
-        setIndex(elementosFiltradosAceptados[index].razon_social);
-      } else if (alteracion === "eliminarcontrato") {
-        setWeaActivaEliminar(true);
-        setIndex(elementosFiltradosAceptados[index].razon_social);
-      }
+      setWeaActiva(true);
+      setWeaActivaEditar(false);
+      setWeaActivaEliminar(false);
     }
   };
 
   const punteroSinHover = () => {
-    sethoverTdIndex(null);
+    setHoverTdIndex(null);
     setWeaActiva(false);
-
-    sethoverTdIndex(null);
     setWeaActivaEditar(false);
-
-    sethoverTdIndex(null);
     setWeaActivaEliminar(false);
   };
 
-  const teclaPresionadaArriba = (event) => {
-    if (event.key === "Enter") {
-      loadingData();
-    }
-  };
-
   useEffect(() => {
+    const teclaPresionadaArriba = (event) => {
+      if (event.key !== "Enter") return;
+      const etiqueta = event.target?.tagName;
+      if (etiqueta === "BUTTON" || etiqueta === "TEXTAREA") return;
+      if (typeof loadingData === "function") {
+        loadingData();
+      }
+    };
+
     document.body.addEventListener("keyup", teclaPresionadaArriba);
     return () => {
       document.body.removeEventListener("keyup", teclaPresionadaArriba);
     };
-  }, []);
+  }, [loadingData]);
 
   const listadoServiciosBoton = () => {
-    loadingData();
-    setListadoDeSeguros(false);
-    setListadoDeServicios(true);
+    if (typeof loadingData === "function") {
+      loadingData();
+    }
+    setListadoDeSeguros?.(false);
+    setListadoDeServicios?.(true);
   };
 
   const listadoSegurosBoton = () => {
-    setListadoDeServicios(false);
-    setListadoDeSeguros(true);
+    setListadoDeServicios?.(false);
+    setListadoDeSeguros?.(true);
   };
+
+  const esTablaGeneral = Boolean(
+    contenedorTabla?.classList?.contains(styles.contenedorTablaGeneral),
+  );
+
+  const columnasCount = !esTablaGeneral ? 6 : 4;
 
   return (
     <>
       <VisualizarContrato
         visualizar={visualizar}
         elementoSeleccionado={elementoSeleccionado}
-        especialActivo={tumama}
+        especialActivo={modalAbierto}
         handleClick={handleClick}
       />
       <EditarContrato
         editar={editar}
         loadingData={loadingData}
         handleClick={handleClick}
-        especialActivo={tumama}
+        especialActivo={modalAbierto}
       />
       <EliminarContrato eliminar={eliminar} especialActivo={especialActivo} />
       <NotificacionVisualizar
         weaActiva={weaActiva}
-        index={index}
+        index={nombreHover}
         especialActivo={especialActivo}
       />
       <NotificacionEditar
         weaActivaEditar={weaActivaEditar}
-        index={index}
+        index={nombreHover}
         especialActivo={especialActivo}
       />
       <NotificacionEliminar
         weaActivaEliminar={weaActivaEliminar}
-        index={index}
+        index={nombreHover}
         especialActivo={especialActivo}
       />
-      <section
-        className={styles.contenedorActualizador}
-        style={{
-          gap: "2rem",
-        }}
-      >
+
+      <section className={styles.contenedorActualizador}>
         <section
           style={{
-            position: "relative",
+            boxSizing: "border-box",
             display: "flex",
             flexDirection: "column",
+            gap: "0.55rem",
+            minWidth: 0,
+            maxWidth: "100%",
           }}
         >
-          {contenedorTabla?.classList.contains(
-            `${styles.contenedorTablaGeneral}`
-          ) ? (
-            <p style={{ position: "relative" }}>
-              Recargue la Lista Presionando Enter.
-            </p>
-          ) : (
-            <p style={{ position: "relative" }}>
-              Recargue la Lista Presionando Enter.
-            </p>
-          )}
+          <p
+            style={{
+              margin: 0,
+              padding: 0,
+              minWidth: 0,
+              maxWidth: "100%",
+              overflowWrap: "anywhere",
+            }}
+          >
+            Recargue la Lista Presionando Enter.
+          </p>
           <button
+            type="button"
             className={styles.boton}
             style={{
-              width: "16rem",
-              height: "3rem",
-              fontSize: "18px",
+              width: "100%",
+              maxWidth: "min(100%, 17.5rem)",
+              minHeight: "2.85rem",
+              fontSize: "clamp(0.92rem, 1.15vw, 1.05rem)",
               display: "flex",
               justifyContent: "center",
               alignItems: "center",
@@ -273,341 +307,185 @@ const ListadoSeguros = ({
             Actualizar Lista de Seguros
           </button>
         </section>
-        {contenedorTabla?.classList.contains(
-          `${styles.contenedorTablaGeneral}`
-        ) ||
-          (botones && (
-            <>
-              <section
-                style={{
-                  display: "flex",
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  columnGap: "2rem",
-                  marginTop: "1rem",
-                }}
-              >
-                <button
-                  className={styles.boton}
-                  style={{
-                    alignSelf: "flex-end",
-                    width: "8rem",
-                    height: "3rem",
-                    fontSize: "18px",
-                    display: "flex",
-                    justifyContent: "center",
-                    alignItems: "center",
-                    transform: listadoDeServicios
-                      ? "translateY(-10px)"
-                      : "translateY(0)",
-                  }}
-                  onClick={listadoServiciosBoton}
-                >
-                  Servicios
-                </button>
-                <button
-                  className={styles.boton}
-                  style={{
-                    alignSelf: "flex-end",
-                    width: "8rem",
-                    height: "3rem",
-                    fontSize: "18px",
-                    display: "flex",
-                    justifyContent: "center",
-                    alignItems: "center",
-                    transform: listadoDeSeguros
-                      ? "translateY(-10px)"
-                      : "translateY(0)",
-                  }}
-                  onClick={listadoSegurosBoton}
-                >
-                  Seguros
-                </button>
-              </section>
-            </>
-          ))}
+
+        {(esTablaGeneral || botones) && (
+          <section
+            style={{
+              boxSizing: "border-box",
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "0.75rem 1rem",
+              minWidth: 0,
+              maxWidth: "100%",
+            }}
+          >
+            <button
+              type="button"
+              className={styles.boton}
+              style={estiloBotonPestana(listadoDeServicios)}
+              onClick={listadoServiciosBoton}
+            >
+              Servicios
+            </button>
+            <button
+              type="button"
+              className={styles.boton}
+              style={estiloBotonPestana(listadoDeSeguros)}
+              onClick={listadoSegurosBoton}
+            >
+              Seguros
+            </button>
+          </section>
+        )}
+
         <BuscadorContratosSeguros textosFiltrados={textosFiltrados} />
       </section>
-      {contenedorTabla?.classList.contains(
-        `${styles.contenedorTablaGeneral}`
-      ) && (
-        <p style={{ marginTop: "1rem" }}>
-          Registros Encontrados: {` ${elementosFiltradosAceptados.length}`}
-        </p>
-      )}
-      {isLoading ? (
-        <section
+
+      {esTablaGeneral && (
+        <p
           style={{
-            display: "flex",
-            position: "relative",
-            fledatosInicialesirection: "column",
+            margin: "0.5rem 0 0 0",
+            padding: 0,
+            minWidth: 0,
+            maxWidth: "100%",
+            overflowWrap: "anywhere",
           }}
         >
+          Registros Encontrados: {elementosFiltradosAceptados.length}
+        </p>
+      )}
+
+      <section
+        style={{
+          boxSizing: "border-box",
+          position: "relative",
+          display: "flex",
+          flexDirection: "column",
+          width: "100%",
+          maxWidth: "100%",
+          minWidth: 0,
+        }}
+      >
+        {isLoading && (
           <section
             className="seccionLoading"
             style={{
-              width: "100%",
-              height: "100%",
+              boxSizing: "border-box",
               position: "absolute",
+              inset: "12px 0px 0px 0px",
+              zIndex: "20",
               display: "flex",
-              paddingTop: "4rem",
-              alignItems: "flex-start",
               justifyContent: "center",
-              zIndex: "200",
-              marginTop: "1rem",
-              transition: "background-color 500ms ease",
-              border: "10px",
-              backgroundColor: "#000000ab",
+              width: "100%",
+              minWidth: "0px",
+              backgroundColor: "rgba(0, 0, 0, 0.78)",
             }}
           >
             <LoadingLista />
           </section>
-          <>
-            <table className={`tabla ${styles.tabla}`}>
-              <thead className={styles.thead}>
-                <tr className={styles.tr}>
-                  <th className={styles.th}>Seguro Demandado</th>
-                  <th className={styles.th}>Tipo de Seguro Demandado</th>
-                  <th className={styles.th}>Fecha de Emisión</th>
-                  {!contenedorTabla?.classList.contains(
-                    `${styles.contenedorTablaGeneral}`
-                  ) && (
-                    <th className={styles.th} colSpan="2">
-                      Registros Encontrados:
-                      {` ${elementosFiltradosAceptados.length}`}
-                    </th>
-                  )}
-                </tr>
-              </thead>
-              <tbody className={`${styles.tbody} ${styles.cuerpoTabla}`}>
-                {elementosFiltradosAceptados.map((datosGet, index) => {
-                  return (
-                    <tr className={styles.tr} key={index}>
-                      <td
-                        className={`${styles.td} ${styles.borderNoneTd}`}
-                        style={{
-                          maxWidth: "8rem",
-                          wordBreak: "break-all",
-                        }}
-                      >
-                        {datosGet.razon_social}
-                      </td>
-                      <td
-                        style={{
-                          maxWidth: "8rem",
-                          wordBreak: "break-all",
-                        }}
-                        className={`${styles.td} ${styles.borderNoneTd}`}
-                      >
-                        {datosGet.tipo_contrato}
-                      </td>
-                      <td
-                        style={{
-                          maxWidth: "8rem",
-                          wordBreak: "break-all",
-                        }}
-                        className={`${styles.td} ${styles.borderNoneTd}`}
-                      >
-                        {datosGet.fecha_emision}
-                      </td>
-                      {!contenedorTabla?.classList.contains(
-                        `${styles.contenedorTablaGeneral}`
-                      ) && (
-                        <>
-                          <td
-                            className={`${styles.td} ${styles.borderNoneTd}`}
-                            style={{
-                              backgroundColor: "#fde105",
-                              padding: "0",
-                              borderBottom: "0",
-                            }}
-                          >
-                            <button
-                              style={{
-                                backgroundColor: "#fde105",
-                                width: "100%",
-                                height: "4.1rem",
-                                margin: "0px",
-                                padding: "1rem",
-                                color: "black",
-                              }}
-                            >
-                              Editar Contrato
-                            </button>
-                          </td>
-                          <td
-                            className={`${styles.td} ${styles.borderNoneTd}`}
-                            style={{
-                              backgroundColor: "#ff0000",
-                              padding: "0",
-                              borderBottom: "0",
-                            }}
-                          >
-                            <button
-                              style={{
-                                backgroundColor: "#ff0000",
-                                width: "100%",
-                                height: "4.1rem",
-                                margin: "0px",
-                                padding: "1rem",
-                                color: "#000000",
-                              }}
-                            >
-                              Eliminar Contrato
-                            </button>
-                          </td>
-                        </>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </>
-        </section>
-      ) : !isLoading &&
-        elementosFiltradosAceptados.length === 0 &&
-        !textFiltrado ? (
-        <>
-          <section
-            style={{
-              display: "flex",
-              position: "relative",
-              fledatosInicialesirection: "column",
-            }}
-          >
-            <table
-              className={`tabla ${styles.tabla}`}
-              style={{ position: "relative", width: "100%" }}
+        )}
+
+        <table className={`tabla ${styles.tabla}`}>
+          <thead className={styles.thead}>
+            <tr
+              className={styles.tr}
+              style={
+                elementosFiltradosAceptados.length > 0
+                  ? { backgroundColor: "#fde105" }
+                  : undefined
+              }
             >
-              <thead className={styles.thead}>
-                <tr className={styles.tr}>
-                  <th className={styles.th}>Seguro Demandado</th>
-                  <th className={styles.th}>Tipo de Seguro Demandado</th>
-                  <th className={styles.th}>Fecha de Emisión</th>
-                  {!contenedorTabla?.classList.contains(
-                    `${styles.contenedorTablaGeneral}`
-                  ) && (
-                    <th className={styles.th}>
-                      Registros Encontrados:
-                      {` ${elementosFiltradosAceptados.length}`}
-                    </th>
-                  )}
-                </tr>
-              </thead>
-              <tbody className={styles.cuerpoTabla}>
-                <tr>
-                  <td
-                    colSpan="5"
-                    style={{
-                      textAlign: "center",
-                      height: "15rem",
-                      fontSize: "40px",
-                    }}
-                  >
-                    Sin Registro de Demandas en Seguros...
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </section>
-        </>
-      ) : elementosFiltradosAceptados.length > 0 ? (
-        <>
-          <table className={`tabla ${styles.tabla}`}>
-            <thead className={styles.thead}>
-              <tr className={styles.tr} style={{ backgroundColor: "#fde105" }}>
-                <th className={styles.th}>Seguro Demandado</th>
-                <th className={styles.th}>Tipo de Seguro Demandado</th>
-                <th className={styles.th}>Fecha de Emisión</th>
-                {!contenedorTabla?.classList.contains(
-                  `${styles.contenedorTablaGeneral}`
-                ) && (
-                  <th className={styles.th} colSpan="2">
-                    Registros Encontrados:
-                    {` ${elementosFiltradosAceptados.length}`}
-                  </th>
-                )}
-              </tr>
-            </thead>
-            <tbody className={`${styles.tbody} ${styles.cuerpoTabla}`}>
-              {elementosFiltradosAceptados.map((datosGet, index) => (
+              <th className={styles.th}>Seguro Contratado</th>
+              <th className={styles.th}>Tipo de Seguro Contratado</th>
+              <th className={styles.th}>Fecha de Inicio</th>
+              <th className={styles.th}>Fecha de Fin</th>
+              {!esTablaGeneral && (
+                <th className={styles.th} colSpan="2">
+                  Registros Encontrados: {elementosFiltradosAceptados.length}
+                </th>
+              )}
+            </tr>
+          </thead>
+
+          <tbody className={`${styles.tbody} ${styles.cuerpoTabla}`}>
+            {elementosFiltradosAceptados.length > 0 ? (
+              elementosFiltradosAceptados.map((datosGet, rowIndex) => (
                 <tr
-                  className={`${styles.tr}`}
-                  key={datosGet.id_contrato}
+                  className={styles.tr}
+                  key={datosGet.id_contrato ?? `seguro-${rowIndex}`}
                   style={{ cursor: "pointer" }}
-                  onClick={() =>
-                    handleClickId(datosGet.id_incidente, "visualizardemanda")
-                  }
+                  onClick={() => handleClickId(datosGet.id_contrato)}
                 >
                   <td
                     className={`${styles.td} ${styles.borderNoneTd}`}
                     onMouseEnter={() =>
-                      handleTdMouseEnter(index, "", datosGet.razon_social)
-                    }
-                    onClick={() =>
-                      handleClickId(datosGet.id_incidente, "visualizardemanda")
+                      handleTdMouseEnter(rowIndex, "", datosGet.razon_social)
                     }
                     onMouseLeave={punteroSinHover}
                     style={{
-                      maxWidth: "8rem",
-                      wordBreak: "break-all",
+                      ...estiloCelda,
                       backgroundColor:
-                        hoverTdIndex === index ? "#eeeeee45" : "transparent",
+                        hoverTdIndex === rowIndex ? "#eeeeee45" : "transparent",
                     }}
                   >
                     {datosGet.razon_social}
                   </td>
                   <td
-                    className={`${styles.td} ${styles.borderNoneTd} animate__animated`}
+                    className={`${styles.td} ${styles.borderNoneTd}`}
                     onMouseEnter={() =>
-                      handleTdMouseEnter(index, "", datosGet.razon_social)
-                    }
-                    onClick={() =>
-                      handleClickId(datosGet.id_incidente, "visualizardemanda")
+                      handleTdMouseEnter(rowIndex, "", datosGet.razon_social)
                     }
                     onMouseLeave={punteroSinHover}
                     style={{
-                      maxWidth: "8rem",
-                      wordBreak: "break-all",
+                      ...estiloCelda,
                       backgroundColor:
-                        hoverTdIndex === index ? "#eeeeee45" : "transparent",
+                        hoverTdIndex === rowIndex ? "#eeeeee45" : "transparent",
                     }}
                   >
                     {datosGet.tipo_contrato}
                   </td>
                   <td
-                    className={`${styles.td} ${styles.borderNoneTd} animate__animated`}
+                    className={`${styles.td} ${styles.borderNoneTd}`}
                     onMouseEnter={() =>
-                      handleTdMouseEnter(index, "", datosGet.razon_social)
-                    }
-                    onClick={() =>
-                      handleClickId(datosGet.id_incidente, "visualizardemanda")
+                      handleTdMouseEnter(rowIndex, "", datosGet.razon_social)
                     }
                     onMouseLeave={punteroSinHover}
                     style={{
-                      maxWidth: "8rem",
-                      wordBreak: "break-all",
+                      ...estiloCelda,
                       backgroundColor:
-                        hoverTdIndex === index ? "#eeeeee45" : "transparent",
+                        hoverTdIndex === rowIndex ? "#eeeeee45" : "transparent",
                     }}
                   >
-                    {datosGet.fecha_emision}
+                    {datosGet.fecha_inicio}
                   </td>
-                  {!contenedorTabla?.classList.contains(
-                    `${styles.contenedorTablaGeneral}`
-                  ) && (
+                  <td
+                    className={`${styles.td} ${styles.borderNoneTd}`}
+                    onMouseEnter={() =>
+                      handleTdMouseEnter(rowIndex, "", datosGet.razon_social)
+                    }
+                    onMouseLeave={punteroSinHover}
+                    style={{
+                      ...estiloCelda,
+                      backgroundColor:
+                        hoverTdIndex === rowIndex ? "#eeeeee45" : "transparent",
+                      borderBottom: 0,
+                    }}
+                  >
+                    {datosGet.fecha_fin}
+                  </td>
+                  {!esTablaGeneral && (
                     <>
                       <td
                         className={`${styles.td} ${styles.borderNoneTd}`}
-                        style={{
-                          backgroundColor: "#fde105",
-                          padding: "0",
-                          borderBottom: "0",
-                        }}
+                        style={estiloCeldaAccion("#fde105")}
                         onMouseEnter={() =>
-                          handleTdMouseEnter(index, "editarcontrato")
+                          handleTdMouseEnter(
+                            rowIndex,
+                            "editarcontrato",
+                            datosGet.razon_social,
+                          )
                         }
                         onMouseLeave={punteroSinHover}
                         onClick={(event) => {
@@ -616,46 +494,34 @@ const ListadoSeguros = ({
                         }}
                       >
                         <button
-                          style={{
-                            backgroundColor: "#fde105",
-                            width: "100%",
-                            height: "4.1rem",
-                            margin: "0px",
-                            padding: "1rem",
-                            color: "black",
-                          }}
+                          type="button"
+                          style={estiloBotonAccion("#fde105", "black")}
                         >
                           Editar Contrato
                         </button>
                       </td>
                       <td
                         className={`${styles.td} ${styles.borderNoneTd}`}
-                        style={{
-                          backgroundColor: "#ff0000",
-                          padding: "0",
-                          borderBottom: "0",
-                        }}
+                        style={estiloCeldaAccion("#ff0000")}
                         onMouseEnter={() =>
-                          handleTdMouseEnter(index, "eliminarcontrato")
+                          handleTdMouseEnter(
+                            rowIndex,
+                            "eliminarcontrato",
+                            datosGet.razon_social,
+                          )
                         }
                         onMouseLeave={punteroSinHover}
                         onClick={(event) => {
                           event.stopPropagation();
                           handleClickId(
                             datosGet.id_contrato,
-                            "eliminarcontrato"
+                            "eliminarcontrato",
                           );
                         }}
                       >
                         <button
-                          style={{
-                            backgroundColor: "#ff0000",
-                            width: "100%",
-                            height: "4.1rem",
-                            margin: "0px",
-                            padding: "1rem",
-                            color: "#000000",
-                          }}
+                          type="button"
+                          style={estiloBotonAccion("#ff0000", "#000000")}
                         >
                           Eliminar Contrato
                         </button>
@@ -663,43 +529,49 @@ const ListadoSeguros = ({
                     </>
                   )}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
-      ) : (
-        <>
-          <table className={`tabla ${styles.tabla}`}>
-            <thead className={styles.thead}>
-              <tr className={styles.tr}>
-                <th className={styles.th}>Seguro Demandado</th>
-                <th className={styles.th}>Tipo de Seguro Demandado</th>
-                <th className={styles.th}>Fecha de Emisión</th>
-              </tr>
-            </thead>
-            <tbody className={`${styles.tbody} ${styles.cuerpoTabla}`}>
+              ))
+            ) : (
               <tr>
                 <td
-                  colSpan="5"
+                  colSpan={columnasCount}
                   style={{
                     textAlign: "center",
-                    height: "15rem",
-                    fontSize: "40px",
+                    minHeight: "10rem",
+                    padding: "2rem 1rem",
+                    overflowWrap: "anywhere",
                   }}
                 >
-                  <p style={{ wordBreak: "break-word" }}>
-                    Sin Resultados Para: &quot;
-                    {textFiltrado.length > 16
-                      ? `${textFiltrado.substring(0, 16)}...`
-                      : textFiltrado}
-                    &quot;
-                  </p>
+                  {!isLoading && textFiltrado ? (
+                    <p
+                      style={{
+                        margin: 0,
+                        fontSize: "clamp(1.1rem, 2vw, 1.75rem)",
+                        overflowWrap: "anywhere",
+                      }}
+                    >
+                      Sin Resultados Para: &quot;
+                      {textFiltrado.length > 16
+                        ? `${textFiltrado.substring(0, 16)}...`
+                        : textFiltrado}
+                      &quot;
+                    </p>
+                  ) : (
+                    <p
+                      style={{
+                        margin: 0,
+                        fontSize: "clamp(1.1rem, 2vw, 1.75rem)",
+                        overflowWrap: "anywhere",
+                      }}
+                    >
+                      Sin Registro de Contratos en Seguros...
+                    </p>
+                  )}
                 </td>
               </tr>
-            </tbody>
-          </table>
-        </>
-      )}
+            )}
+          </tbody>
+        </table>
+      </section>
     </>
   );
 };

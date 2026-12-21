@@ -1,114 +1,56 @@
 "use client";
 
-import head from "next/head";
-import stylea from "../contratos/styles-contratos.module.css";
-import styles from "./styles-index.module.css";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { useForm } from "react-hook-form";
-import ContenedorContratos from "@/componentes/demandas/contenedorDeContratos.jsx";
-import ListadoDemandas from "@/componentes/demandas/ListadoDemandas.jsx";
 import axios from "axios";
-import Loading from "../../componentes/loading.jsx";
-import LoadingLista from "../../componentes/loadingLista.jsx";
+import styles from "./styles-index.module.css";
+import ContenedorContratos from "@/componentes/demandas/contenedorDeContratos.jsx";
+import ListadoDemandas from "@/componentes/demandas/listadoDemandas.jsx";
+
+const formatearFecha = (fecha) => {
+  if (!fecha) return fecha;
+  const fechaSinHora = String(fecha).split("T")[0];
+  const partes = fechaSinHora.split("-");
+  if (partes.length === 3) {
+    return `${partes[2]}-${partes[1]}-${partes[0]}`;
+  }
+  return fechaSinHora;
+};
+
+const normalizarDemandas = (lista) =>
+  lista.map((item) => ({
+    ...item,
+    fecha_emision: item.fecha_emision
+      ? formatearFecha(item.fecha_emision)
+      : item.fecha_emision,
+    fecha_inicio: item.fecha_inicio
+      ? formatearFecha(item.fecha_inicio)
+      : item.fecha_inicio,
+    fecha_fin: item.fecha_fin ? formatearFecha(item.fecha_fin) : item.fecha_fin,
+  }));
+
+const extraerListaApi = (payload) => {
+  if (Array.isArray(payload)) {
+    if (Array.isArray(payload[0])) {
+      return payload[0];
+    }
+    return payload;
+  }
+  if (Array.isArray(payload?.data)) {
+    return payload.data;
+  }
+  return [];
+};
 
 const Index = () => {
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-    reset,
-  } = useForm();
+  const router = useRouter();
+  const timeoutRef = useRef(null);
 
-  const enrutadorUrl = useRouter();
-  const redireccionarDemandas = () => {
-    enrutadorUrl.push(`/`);
-  };
+  const [tipoContratoActivo, setTipoContratoActivo] =
+    useState("Tipo de Contrato");
+  const [expandido, setExpandido] = useState(false);
 
-  const enrutador = useRouter();
-
-  const [xd, setXd] = useState([]);
-
-  useEffect(() => {
-    const url = "http://localhost:3000/api/ctss_demandas";
-
-    axios
-      .get(url)
-      .then((response) => {
-        const resultadoObjeto = response.data;
-
-        console.log(resultadoObjeto);
-
-        const datos = resultadoObjeto.map((datosGet) => {
-          return datosGet.nombre_de_contrato;
-        });
-
-        setXd(resultadoObjeto);
-      })
-      .catch((error) => {
-        console.error("Error:", error);
-      });
-  }, []);
-
-  const onSubmit = async (datos) => {
-    const objetoContrato = {
-      id_contrato: null,
-      nombre_de_contrato: datos.nombre_de_contrato,
-    };
-    try {
-      const response = await axios.post(
-        "http://localhost:3000/api/contratos",
-        objetoContrato
-      );
-      if (response.status >= 200 && response.status < 300) {
-        console.log("Data Chevere");
-      } else {
-        console.log("Data Error");
-      }
-    } catch (error) {
-      console.error(error);
-    }
-  };
-
-  const [contenedorContrato, setContenedorContrato] = useState();
-  const contenedorGeneralDos = useRef(null);
-  const contenedorGeneral = useRef(null);
-  const contenedorGeneralXd = useRef(null);
-  const contenedorTablaGeneralDos = useRef(null);
-
-  useEffect(() => {
-    contenedorGeneralDos.current = document.querySelector(
-      ".contenedorGeneralDos"
-    );
-    contenedorGeneral.current = document.querySelector(".contenedorGeneral");
-    contenedorGeneralXd.current = document.querySelector(
-      ".contenedorGeneralXd"
-    );
-    contenedorTablaGeneralDos.current = document.querySelector(
-      ".contenedorGeneralDosListado"
-    );
-  }, []);
-  const contenedorGeneralActualizado = contenedorGeneral.current;
-  const contenedorGeneralDosActualizado = contenedorGeneralDos.current;
-  const a = contenedorGeneralXd.current;
-  const ayudador = contenedorTablaGeneralDos.current;
-  const [buttonText, setButtonText] = useState("Crear Demanda");
-
-  const redireccionarNuevoContrato = () => {
-    contenedorGeneralActualizado?.classList.toggle(
-      stylea.contenedorTablaGeneral
-    );
-    contenedorContrato?.classList.toggle(stylea.aparecerContenedor);
-    contenedorGeneralDosActualizado?.classList.toggle(
-      stylea.centrarContenedorGeneral
-    );
-
-    ayudador?.classList.toggle(stylea.ayudador);
-    setButtonText((prevText) =>
-      prevText === "Crear Demanda" ? "Ampliar Sección" : "Crear Demanda"
-    );
-  };
   const [visualizar, setVisualizar] = useState(false);
   const [editar, setEditar] = useState([]);
   const [textFiltrado, setTextosFiltrados] = useState("");
@@ -116,150 +58,191 @@ const Index = () => {
   const [weaActivaEditar, setWeaActivaEditar] = useState(false);
   const [weaActivaEliminar, setWeaActivaEliminar] = useState(false);
 
-  const [datosIniciales, setdatosIniciales] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [demandasApi, setDemandasApi] = useState([]);
+  const [datosIniciales, setDatosIniciales] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [especialActivo, setEspecialActivo] = useState(false);
   const [botones, setBotones] = useState(false);
   const [eliminar, setEliminar] = useState([]);
-  const loadingData = async () => {
-    setEspecialActivo(true);
-    setTimeout(() => {
-      setEspecialActivo(false);
-    }, 2500);
 
-    setIsLoading(true);
+  const limpiarNotificaciones = useCallback(() => {
+    setWeaActiva(false);
+    setWeaActivaEditar(false);
+    setWeaActivaEliminar(false);
+  }, []);
 
-    try {
-      const urlDemanda = "http://localhost:3000/api/ctss_demandas";
-      const response = await axios.get(urlDemanda);
-      const urlContrato = "http://localhost:3000/api/ctss_demandas";
-      const responseDos = await axios.get(urlContrato);
-      const resultadoObjeto = responseDos.data.map((datosGet) => {
-        if (datosGet.fecha_emision) {
-          const fechaCompletaInicio = datosGet.fecha_emision;
-          const fechaSinHoraInicio = fechaCompletaInicio.split("T")[0];
-          const partesFechaInicio = fechaSinHoraInicio.split("-");
-          datosGet.fecha_emision = `${partesFechaInicio[2]}-${partesFechaInicio[1]}-${partesFechaInicio[0]}`;
+  const redireccionarDemandas = useCallback(() => {
+    router.push("/");
+  }, [router]);
+
+  const redireccionarNuevoContrato = useCallback(() => {
+    setExpandido((prev) => !prev);
+  }, []);
+
+  const loadingData = useCallback(
+    async (esRecarga = false) => {
+      if (!esRecarga) {
+        setIsLoading(true);
+      }
+      limpiarNotificaciones();
+
+      try {
+        const response = await axios.get("/API/ctss_demandas");
+        const rawData = extraerListaApi(response.data);
+
+        setDemandasApi(rawData);
+        setDatosIniciales(normalizarDemandas(rawData));
+        setBotones(true);
+      } catch (error) {
+        console.error("Error al cargar demandas:", error);
+        if (!esRecarga) {
+          setDemandasApi([]);
+          setDatosIniciales([]);
         }
-        console.log(datosGet.fecha_emision);
-        return datosGet;
-      });
-      setdatosIniciales(resultadoObjeto);
-    } catch (error) {
-      console.error("Error:", error);
-    } finally {
-      setEspecialActivo(false);
-      setIsLoading(false);
-      setTimeout(() => {
-        setEliminar([]);
-      }, 2000);
-      setBotones(true);
-    }
-  };
+        setBotones(true);
+      } finally {
+        limpiarNotificaciones();
+        setIsLoading(false);
+        if (timeoutRef.current) {
+          clearTimeout(timeoutRef.current);
+        }
+        timeoutRef.current = setTimeout(() => {
+          setEliminar([]);
+          setEspecialActivo(false);
+        }, 2000);
+      }
+    },
+    [limpiarNotificaciones],
+  );
+
+  useEffect(() => {
+    loadingData(false);
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+    };
+  }, [loadingData]);
+
+  const buttonText = useMemo(
+    () => (expandido ? "Crear Demanda" : "Ampliar Sección"),
+    [expandido],
+  );
 
   return (
-    <>
-      <head>
-        <title>Actualización de Demandas</title>
-        <link rel="favicon" href="./favicon.ico" type="Image/ico" />
-      </head>
-      <body className={styles.body}>
-        <header className={styles.cabezera}>
-          <section
-            className={styles.contenedorTitulo}
-            style={{ display: "flex", columnGap: "1rem" }}
-          >
+    <div
+      data-total-demandas={demandasApi.length}
+      className={styles.body}
+      style={{
+        boxSizing: "border-box",
+        minWidth: 0,
+        maxWidth: "100%",
+        overflowWrap: "anywhere",
+      }}
+    >
+      <header className={styles.cabezera}>
+        <section className={styles.contenedorTitulo}>
+          <div className={styles.marcaBadge}>
             <Image
-              style={{ borderRadius: "5px" }}
+              style={{ display: "block", borderRadius: "6px" }}
               title="Routes"
-              width={60}
-              height={50}
+              width={48}
+              height={40}
               alt="R"
               src="/IMG/Banner/R.png"
+              priority
             />
+          </div>
+          <div className={styles.encabezadoTexto}>
             <h1 className={styles.tituloHeader}>Actualización de Demandas</h1>
-          </section>
-          <ul className={styles.dropdown} id="menu">
+          </div>
+        </section>
+
+        <nav
+          id="menu"
+          aria-label="Navegación principal"
+          className={styles.dropdown}
+        >
+          <ul className={styles.dropdown__list}>
             <li className={styles.dropdown__list}>
-              <a
+              <button
+                type="button"
                 className={styles.dropdown__link}
                 onClick={redireccionarDemandas}
               >
                 <Image
                   width={20}
                   height={20}
-                  alt="Imagen"
+                  alt=""
                   src="/IMG/Banner/projects.svg"
-                  className={styles.dropdown__icon}
+                  className={styles.nav__icon}
                 />
-                <input type="checkbox" className={styles.dropdown__check} />
-                <span class="dropdown__span">
-                  Contratos a Servicios y Seguros
-                </span>
+                <span>Contratos a Servicios y Seguros</span>
                 <Image
                   width={20}
                   height={20}
-                  alt="Imagen"
+                  alt=""
                   src="/IMG/Banner/down.svg"
                   className={styles.dropdown__arrow}
                 />
-              </a>
+              </button>
             </li>
           </ul>
-        </header>
+        </nav>
+      </header>
+
+      <main
+        data-tipo-contrato={tipoContratoActivo}
+        className={styles.contenedorGeneral}
+      >
         <section
-          className={`contenedorGeneralXd ${styles.contenedorGeneral}`}
-          style={{ justifyContent: "center" }}
+          className={`${styles.contenedorGeneralDos} ${
+            expandido ? styles.seccionExpandida : ""
+          }`}
         >
-          <section
-            className={`contenedorGeneralDos ${styles.contenedorGeneralDos}`}
-            style={{ padding: "0" }}
-          >
-            <ContenedorContratos
-              loadingData={loadingData}
-              onData={setContenedorContrato}
-              redireccionarDemandas={redireccionarDemandas}
+          <ContenedorContratos
+            loadingData={() => loadingData(true)}
+            onData={setTipoContratoActivo}
+            redireccionarDemandas={redireccionarDemandas}
+            redireccionarNuevoContrato={redireccionarNuevoContrato}
+            tipoContratoActivo={tipoContratoActivo}
+            visible={!expandido}
+          />
+
+          <section className={styles.contenedorInformacion}>
+            <ListadoDemandas
+              setVisualizar={setVisualizar}
+              setEditar={setEditar}
+              setWeaActiva={setWeaActiva}
+              setWeaActivaEditar={setWeaActivaEditar}
+              setWeaActivaEliminar={setWeaActivaEliminar}
+              visualizar={visualizar}
+              editar={editar}
+              setEliminar={setEliminar}
+              setTextosFiltrados={setTextosFiltrados}
+              textFiltrado={textFiltrado}
+              weaActiva={weaActiva}
+              weaActivaEditar={weaActivaEditar}
+              weaActivaEliminar={weaActivaEliminar}
+              especialActivo={especialActivo}
+              loadingData={() => loadingData(true)}
+              datosIniciales={datosIniciales}
+              isLoading={isLoading}
+              botones={botones}
+              eliminar={eliminar}
               redireccionarNuevoContrato={redireccionarNuevoContrato}
+              buttonText={buttonText}
             />
-            <section
-              className={`contenedorGeneral ${styles.contenedorInformacion}`}
-            >
-              <section className={styles.contenedorGeneral}>
-                <section
-                  className={`contenedorGeneralDosListado ${styles.contenedorGeneralDos}`}
-                  style={{ width: "max-content" }}
-                >
-                  <ListadoDemandas
-                    setVisualizar={setVisualizar}
-                    setEditar={setEditar}
-                    setWeaActiva={setWeaActiva}
-                    setWeaActivaEditar={setWeaActivaEditar}
-                    setWeaActivaEliminar={setWeaActivaEliminar}
-                    visualizar={visualizar}
-                    editar={editar}
-                    setEliminar={setEliminar}
-                    setTextosFiltrados={setTextosFiltrados}
-                    textFiltrado={textFiltrado}
-                    weaActiva={weaActiva}
-                    weaActivaEditar={weaActivaEditar}
-                    weaActivaEliminar={weaActivaEliminar}
-                    especialActivo={especialActivo}
-                    loadingData={loadingData}
-                    datosIniciales={datosIniciales}
-                    isLoading={isLoading}
-                    botones={botones}
-                    eliminar={eliminar}
-                    contenedorTabla={contenedorGeneralActualizado}
-                    redireccionarNuevoContrato={redireccionarNuevoContrato}
-                    buttonText={buttonText}
-                  />
-                </section>
-              </section>
-            </section>
           </section>
         </section>
-      </body>
-    </>
+      </main>
+
+      <footer className={styles.footer}>
+        <p className={styles.textoFooter}>
+          Gestión de Contratos de Servicios, Seguros y Demandas
+        </p>
+      </footer>
+    </div>
   );
 };
 

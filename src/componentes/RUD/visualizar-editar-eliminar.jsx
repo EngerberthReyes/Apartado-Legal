@@ -1,110 +1,105 @@
-import styles from "../../app/contratos/styles-contratos.module.css";
-import styleContenedorFixed from "../informacionModal.module.css";
-import stylesContrato from "../styles-nuevocontrato.module.css";
-import { ContratoServivioPlantilla } from "../contratoServicioPlantilla.jsx";
-import { useForm } from "react-hook-form";
+"use client";
+
 import { useState, useEffect } from "react";
+import { useForm } from "react-hook-form";
 import axios from "axios";
 import Image from "next/image";
+import styleContenedorFixed from "../informacionModal.module.css";
+import stylesContrato from "../styles-nuevocontrato.module.css";
+import { ContratoSeguroPlantilla } from "../contratoSeguroPlantilla.jsx";
+
+const formatearFechaCorta = (fecha) => {
+  if (!fecha) return "";
+  return String(fecha).split("T")[0];
+};
 
 const VisualizarContrato = ({
   visualizar,
-  elementoSeleccionado,
+  elementoSeleccionado = [],
   especialActivo,
   handleClick,
 }) => {
-  const teclaEscapeVisualizar = (event) => {
-    if (event.key === "Escape") {
-      handleClick();
-    }
-  };
+  const listaSeleccionados = Array.isArray(elementoSeleccionado)
+    ? elementoSeleccionado
+    : [];
+  const estaActivo = Boolean(visualizar && especialActivo);
+
   useEffect(() => {
+    if (!estaActivo || listaSeleccionados.length === 0) return;
+
+    const teclaEscapeVisualizar = (event) => {
+      if (event.key === "Escape" && typeof handleClick === "function") {
+        handleClick();
+      }
+    };
+
     document.addEventListener("keyup", teclaEscapeVisualizar);
     return () => {
       document.removeEventListener("keyup", teclaEscapeVisualizar);
     };
-  }, [visualizar]);
+  }, [estaActivo, listaSeleccionados.length, handleClick]);
+
+  if (!estaActivo || listaSeleccionados.length === 0) {
+    return null;
+  }
 
   return (
     <>
-      {visualizar && (
-        <>
-          {elementoSeleccionado.map((datosGet, index) => (
+      {listaSeleccionados.map((datosGet, index) => (
+        <section
+          key={datosGet.id_contrato ?? `vis-${index}`}
+          className={`animate__animated ${styleContenedorFixed.sectionFixed} animate__fadeInUp`}
+          style={{ display: "flex", flexDirection: "column" }}
+        >
+          <section
+            style={{
+              position: "relative",
+              height: "90vh",
+              overflow: "auto",
+            }}
+            className={`${styleContenedorFixed.sectionDisplay} ${styleContenedorFixed.imagenCentro} animate__animated animate__fadeInDown`}
+          >
             <section
-              key={index}
-              className={`animate__animated ${
-                especialActivo
-                  ? styleContenedorFixed.sectionFixed
-                  : "animate__fadeInUp"
-              }`}
-              style={{ display: "flex", flexDirection: "column" }}
+              style={{
+                position: "absolute",
+                zIndex: 20,
+                top: "1rem",
+                right: "1rem",
+              }}
+            >
+              <Image
+                title="Cerrar Visualización de Contratos [Atajo: Esc o Escape]"
+                src="/IMG/Banner/x.png"
+                width={46}
+                height={46}
+                style={{ cursor: "pointer" }}
+                alt="Cerrar Visualización de Contratos"
+                onClick={handleClick}
+              />
+            </section>
+
+            <section
+              className={`${styleContenedorFixed.informContenedor} ${styleContenedorFixed.especialMente}`}
             >
               <section
-                style={{
-                  position: "relative",
-                  height: "90vh",
-                  overflow: "auto",
-                }}
-                className={`${styleContenedorFixed.sectionDisplay} ${
-                  especialActivo
-                    ? styleContenedorFixed.imagenCentro
-                    : stylesContrato.desaparecerContenedor
-                } animate__animated ${
-                  especialActivo ? "animate__fadeInDown" : "animate__fadeInUp"
-                }`}
+                className={`${styleContenedorFixed.contenedor} animate__animated animate__fadeInDown`}
               >
-                <section
-                  style={{
-                    position: "absolute",
-                    zIndex: "20",
-                    top: "1rem",
-                    right: "1rem",
-                  }}
-                >
-                  <Image
-                    title="Cerrar Visualizacion de Contratos [Atajo: Esc o Escape]"
-                    src={"/IMG/Banner/x.png"}
-                    width={46}
-                    height={46}
-                    style={{ cursor: "pointer" }}
-                    alt="Cerrar Visualizacion de Contratos"
-                    onClick={() => handleClick()}
-                  />
-                </section>
-                <section
-                  className={`${
-                    especialActivo
-                      ? `${styleContenedorFixed.informContenedor} ${styleContenedorFixed.especialMente}`
-                      : styleContenedorFixed.informContenedor
-                  }`}
-                >
-                  <section
-                    className={`${
-                      styleContenedorFixed.contenedor
-                    } animate__animated ${
-                      especialActivo
-                        ? "animate__fadeInDown"
-                        : "animate__fadeInUp"
-                    }`}
-                  >
-                    <ContratoServivioPlantilla
-                      servicios={elementoSeleccionado}
-                      especialActivo={especialActivo}
-                      handleClick={handleClick}
-                    />
-                  </section>
-                </section>
+                <ContratoSeguroPlantilla
+                  handleClick={handleClick}
+                  servicios={listaSeleccionados}
+                  especialActivo={especialActivo}
+                />
               </section>
             </section>
-          ))}
-        </>
-      )}
+          </section>
+        </section>
+      ))}
     </>
   );
 };
 
 const EditarContrato = ({
-  editar,
+  editar = [],
   handleClick,
   especialActivo,
   loadingData,
@@ -113,294 +108,328 @@ const EditarContrato = ({
     register,
     handleSubmit,
     watch,
-    formState: { errors },
+    formState: { errors, isSubmitting },
     reset,
   } = useForm();
 
- const fechaInicio = watch("fecha_inicio");
+  const fechaInicio = watch("fecha_inicio");
   const fechaFin = watch("fecha_fin");
 
-     const [fechaActual, setFechaActual] = useState('');
-
- useEffect(() => {
-    const fechaHoy = new Date().toISOString().split('T')[0];
-    setFechaActual(fechaHoy);
- }, []);
+  const [fechaActual, setFechaActual] = useState("");
   const [id, setId] = useState(null);
 
-  useEffect(() => {
-    if (editar.length > 0) {
-      setId(editar[0].id_contrato);
-    }
-  }, [editar]);
-
-  const onSubmit = async (datosEditados) => {
-    console.log(datosEditados, id)
-    try {
-      await axios.put(
-        `http://localhost:3000/api/ctss_contratos/${id}`,
-        datosEditados
-      );
-      handleClick();
-      loadingData();
-      alert("Cambios Guardados Correctamente")
-    } catch (error) {
-      console.error(error);
-    } finally {
-      reset();
-    }
-  };
-
-  const teclaEscapeEditar = (event) => {
-    if (event.key === "Escape") {
-      handleClick();
-    }
-  };
+  const listaEditar = Array.isArray(editar) ? editar : [];
+  const contratoActual = listaEditar[0] ?? null;
+  const estaActivo = Boolean(especialActivo && listaEditar.length > 0);
 
   useEffect(() => {
+    setFechaActual(new Date().toISOString().split("T")[0]);
+  }, []);
+
+  useEffect(() => {
+    if (contratoActual) {
+      setId(contratoActual.id_contrato ?? null);
+      reset({
+        cantidad_persona: contratoActual.cantidad_persona ?? "",
+        id_metodo_pago: contratoActual.id_metodo_pago ?? 2,
+        costo: contratoActual.costo ?? "",
+        fecha_inicio: formatearFechaCorta(contratoActual.fecha_inicio),
+        fecha_fin: formatearFechaCorta(contratoActual.fecha_fin),
+      });
+    }
+  }, [contratoActual, reset]);
+
+  useEffect(() => {
+    if (!estaActivo) return;
+
+    const teclaEscapeEditar = (event) => {
+      if (event.key === "Escape" && typeof handleClick === "function") {
+        handleClick();
+      }
+    };
+
     document.addEventListener("keyup", teclaEscapeEditar);
     return () => {
       document.removeEventListener("keyup", teclaEscapeEditar);
     };
-  }, [editar]);
+  }, [estaActivo, handleClick]);
+
+  const onSubmit = async (datosEditados) => {
+    const contratoId = id ?? contratoActual?.id_contrato;
+    if (!contratoId) {
+      console.error("No se encontró el ID del contrato a editar.");
+      return;
+    }
+
+    try {
+      await axios.put(`/API/ctss_contratos/${contratoId}`, datosEditados);
+      if (typeof handleClick === "function") {
+        handleClick();
+      }
+      if (typeof loadingData === "function") {
+        loadingData();
+      }
+      reset();
+    } catch (error) {
+      console.error("Error al actualizar el contrato:", error);
+    }
+  };
+
+  if (!estaActivo) {
+    return null;
+  }
 
   return (
     <>
-      {editar.length > 0 && (
-        <>
-          {editar.map((datosGet, index) => (
+      {listaEditar.map((datosGet, index) => (
+        <section
+          key={datosGet.id_contrato ?? `edit-${index}`}
+          className={`animate__animated ${styleContenedorFixed.sectionFixed} animate__fadeInUp`}
+          style={{ display: "flex" }}
+        >
+          <section
+            style={{
+              position: "relative",
+              height: "94vh",
+              overflow: "auto",
+            }}
+            className={`${styleContenedorFixed.sectionDisplay} ${styleContenedorFixed.imagenCentro} animate__animated animate__fadeInUp`}
+          >
             <section
-              key={index}
-              className={`animate__animated ${
-                especialActivo
-                  ? styleContenedorFixed.sectionFixed
-                  : "animate__fadeInUp"
-              }`}
-              style={{ display: especialActivo ? "" : "none" }}
+              style={{
+                position: "absolute",
+                zIndex: 20,
+                top: "1rem",
+                right: "1rem",
+              }}
+            >
+              <Image
+                title="Cerrar Edición de Contratos"
+                src="/IMG/Banner/x.png"
+                width={46}
+                height={46}
+                style={{ cursor: "pointer" }}
+                alt="Cerrar Edición de Contratos"
+                onClick={handleClick}
+              />
+            </section>
+
+            <section
+              className={`${styleContenedorFixed.informContenedor} ${styleContenedorFixed.especialMente}`}
             >
               <section
-                style={{ position: 'relative',
-height: '94vh',
-overflow: 'auto' }}
-                className={`${styleContenedorFixed.sectionDisplay} ${
-                  especialActivo ? styleContenedorFixed.imagenCentro : ""
-                } animate__animated ${
-                  especialActivo ? "animate__fadeInUp" : "animate__fadeInDown"
-                }`}
+                style={{ width: "99%" }}
+                className={`${styleContenedorFixed.contenedor} animate__animated animate__fadeInUp`}
               >
-                <section
-                  style={{
-                    position: "absolute",
-                    zIndex: "20",
-                    top: "1rem",
-                    right: "1rem",
-                  }}
-                >
-                  <Image
-                    title="Cerrar Visualizacion de Contratos"
-                    src={"/IMG/Banner/x.png"}
-                    width={46}
-                    height={46}
-                    style={{ cursor: "pointer" }}
-                    alt="Cerrar Visualizacion de Contratos"
-                    onClick={() => handleClick()}
-                  />
-                </section>
-                <section
-                  className={`${
-                    especialActivo
-                      ? `${styleContenedorFixed.informContenedor} ${styleContenedorFixed.especialMente}`
-                      : styleContenedorFixed.informContenedor
-                  }`}
-                >
-                  <section
-                    style={{ width: "99%" }}
-                    className={`${
-                      styleContenedorFixed.contenedor
-                    } animate__animated ${
-                      especialActivo
-                        ? "animate__fadeInUp"
-                        : "animate__fadeInDown"
-                    }`}
-                  >
-                    <form onSubmit={handleSubmit(onSubmit)}>
+                <form onSubmit={handleSubmit(onSubmit)}>
+                  <section>
+                    <h2 style={{ marginBottom: "1rem" }}>
+                      Edición de Contratos {`➡ ${datosGet.razon_social ?? ""}`}
+                    </h2>
+                    <h2 style={{ marginBottom: "1rem" }}>
+                      Tipo de Contrato {`➡ ${datosGet.tipo_contrato ?? ""}`}
+                    </h2>
+
                     <section>
-                                          <h2 style={{ marginBottom: "1rem" }}>
-                        Edición de Contratos {`➡ ${datosGet.razon_social}`}
-                      </h2>
-                                                                <h2 style={{ marginBottom: "1rem" }}>
-                        Tipo de Contrato {`➡ ${datosGet.tipo_contrato}`}
-                      </h2>
-            <section>
-             <p className={stylesContrato.p}>Cantidad de Personas Estipulada en el Contrato Actual: {datosGet.cantidad_persona}</p>
-                <input
-                style={{ width: "46%" }}
-                placeholder="Introduzca una Nueva Cantidad de Personas"
-                  className={stylesContrato.inputTexto}
-                  type="number"
-                  min="0"
-          {...register("cantidad_persona", {
-                    required: {
-                      value: true,
-                        message: "Introduzca la Cantidad de Personas"
-                    },
-                  })}
-                />
-                                                            {errors.cantidad_persona && (
-                    <p className={stylesContrato.errorInput}>{errors.cantidad_persona.message}</p>
-                  )}
-                  </section>
-                  <section style={{ display: 'flex',
-flexDirection: 'column',
-rowGap: '1rem',
-margin: '1rem 0' }}>
-<p className={stylesContrato.p}>Tipo de Metodo de Pago y Costo del Servicio Estipulados en el Contrato Actualmente:</p>
-<p className={stylesContrato.p}>Tipo de Metodo de Pago Actual: {datosGet.tipo_pago}</p>
-                      <select 
-style={{ width: '21%' }}
-                            {...register("id_metodo_pago", {
-                    required: {
-                      value: true,
-                    },
-                  })}
-className={stylesContrato.opciones}>
-    <option value={2}>Transferencia</option>
-     <option value={1}>Divisas</option>
-     </select>
-<p className={stylesContrato.p}>Costo del Servicio Actual: {datosGet.costo}</p>
+                      <p className={stylesContrato.p}>
+                        Cantidad de Personas Estipulada en el Contrato Actual:{" "}
+                        {datosGet.cantidad_persona ?? "No especificada"}
+                      </p>
+                      <input
+                        style={{ width: "min(100%, 30rem)" }}
+                        placeholder="Introduzca una Nueva Cantidad de Personas"
+                        className={stylesContrato.inputTexto}
+                        type="number"
+                        min="0"
+                        {...register("cantidad_persona", {
+                          required: "Introduzca la Cantidad de Personas",
+                        })}
+                      />
+                      {errors.cantidad_persona && (
+                        <p className={stylesContrato.errorInput}>
+                          {errors.cantidad_persona.message}
+                        </p>
+                      )}
+                    </section>
 
-          <input
-      placeholder="Introduzca un Nuevo Valor del Costo del Servicio"
-                  className={stylesContrato.inputTexto}
-                  type="number"
-                  min="0"
-                  style={{ width: "54%" }}
-          {...register("costo", {
-                    required: {
-                      value: true,
-                      message: "Introduzca El Costo del Servicio"
-                    },
-                  })}
-                />
-                                    {errors.costo && (
-                    <p className={stylesContrato.errorInput}>{errors.costo.message}</p>
-                  )}
-     </section>
-     <section style={{ marginBottom: "1rem" }}>
-                     <p className={stylesContrato.p}>Fecha de Inicio Estipulada en el Contrato Actual: {datosGet.fecha_inicio.split("T")[0]}</p>
+                    <section
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        rowGap: "1rem",
+                        margin: "1rem 0",
+                      }}
+                    >
+                      <p className={stylesContrato.p}>
+                        Tipo de Método de Pago y Costo del Servicio Estipulados
+                        en el Contrato Actualmente:
+                      </p>
+                      <p className={stylesContrato.p}>
+                        Tipo de Método de Pago Actual:{" "}
+                        {datosGet.tipo_pago ?? "No especificado"}
+                      </p>
+                      <select
+                        style={{ width: "min(100%, 16rem)" }}
+                        {...register("id_metodo_pago", { required: true })}
+                        className={stylesContrato.opciones}
+                      >
+                        <option value={2}>Transferencia</option>
+                        <option value={1}>Divisas</option>
+                      </select>
 
-      <input
-        id="fecha_inicio"
-        className={stylesContrato.inputTexto}
-        {...register("fecha_inicio", {
-          required: "Introduzca La Fecha de Inicio",
-          validate: {
-            fechaMenor: valor => {
-              const fechaInicio = new Date(valor);
-              if (!fechaFin) return true;
-              return fechaInicio <= new Date(fechaFin) || "La fecha de inicio no puede ser mayor que la fecha de fin";
-            }
-          }
-        })}
-        min={fechaActual}
-        type="date"
-      />
-      {errors.fecha_inicio && (
-        <p className={stylesContrato.errorInput}>{errors.fecha_inicio.message}</p>
-      )}
+                      <p className={stylesContrato.p}>
+                        Costo del Servicio Actual: {datosGet.costo ?? "0"}
+                      </p>
+                      <input
+                        placeholder="Introduzca un Nuevo Valor del Costo del Servicio"
+                        className={stylesContrato.inputTexto}
+                        type="number"
+                        min="0"
+                        style={{ width: "min(100%, 34rem)" }}
+                        {...register("costo", {
+                          required: "Introduzca el Costo del Servicio",
+                        })}
+                      />
+                      {errors.costo && (
+                        <p className={stylesContrato.errorInput}>
+                          {errors.costo.message}
+                        </p>
+                      )}
+                    </section>
 
-        <p className={stylesContrato.p}>Fecha de Fin Estipulado en el Contrato Actual: {datosGet.fecha_fin.split("T")[0]}</p>
-        <input
-          id="fecha_fin"
-          className={stylesContrato.inputTexto}
-          {...register("fecha_fin", {
-            required: "Introduzca La Fecha de Fin",
-            validate: {
-              fechaMayor: valor => {
-                const fechaFin = new Date(valor);
-                if (!fechaInicio) return true;
-                return fechaFin >= new Date(fechaInicio) || "La fecha de fin no puede ser menor que la fecha de inicio";
-              }
-            }
-          })}
-          min={fechaActual}
-          type="date"
-        />
-        {errors.fecha_fin && (
-          <p className={stylesContrato.errorInput}>{errors.fecha_fin.message}</p>
-        )}
+                    <section style={{ marginBottom: "1rem" }}>
+                      <p className={stylesContrato.p}>
+                        Fecha de Inicio Estipulada en el Contrato Actual:{" "}
+                        {formatearFechaCorta(datosGet.fecha_inicio) ||
+                          "No especificada"}
+                      </p>
+                      <input
+                        id="fecha_inicio"
+                        className={stylesContrato.inputTexto}
+                        {...register("fecha_inicio", {
+                          required: "Introduzca la Fecha de Inicio",
+                          validate: {
+                            fechaMenor: (valor) => {
+                              if (!fechaFin || !valor) return true;
+                              return (
+                                new Date(valor) <= new Date(fechaFin) ||
+                                "La fecha de inicio no puede ser mayor que la fecha de fin"
+                              );
+                            },
+                          },
+                        })}
+                        min={fechaActual || undefined}
+                        type="date"
+                      />
+                      {errors.fecha_inicio && (
+                        <p className={stylesContrato.errorInput}>
+                          {errors.fecha_inicio.message}
+                        </p>
+                      )}
 
-                </section>
-                <section style={{ width: '100%',
-display: 'flex',
-alignItems: 'center',
-columnGap: "4rem",
-marginTop: "2rem",
-justifyContent: 'center' }}>
+                      <p className={stylesContrato.p}>
+                        Fecha de Fin Estipulado en el Contrato Actual:{" "}
+                        {formatearFechaCorta(datosGet.fecha_fin) ||
+                          "No especificada"}
+                      </p>
+                      <input
+                        id="fecha_fin"
+                        className={stylesContrato.inputTexto}
+                        {...register("fecha_fin", {
+                          required: "Introduzca la Fecha de Fin",
+                          validate: {
+                            fechaMayor: (valor) => {
+                              if (!fechaInicio || !valor) return true;
+                              return (
+                                new Date(valor) >= new Date(fechaInicio) ||
+                                "La fecha de fin no puede ser menor que la fecha de inicio"
+                              );
+                            },
+                          },
+                        })}
+                        min={fechaActual || undefined}
+                        type="date"
+                      />
+                      {errors.fecha_fin && (
+                        <p className={stylesContrato.errorInput}>
+                          {errors.fecha_fin.message}
+                        </p>
+                      )}
+                    </section>
+
+                    <section
+                      style={{
+                        width: "100%",
+                        display: "flex",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        gap: "2rem",
+                        marginTop: "2rem",
+                        justifyContent: "center",
+                      }}
+                    >
                       <button
                         className={`${stylesContrato.boton} ${stylesContrato.botonHoverVerde}`}
-                        style={{ textAlign: "center", width: "14rem"}}
+                        style={{ textAlign: "center", width: "14rem" }}
                         type="submit"
+                        disabled={isSubmitting}
                       >
-                        Guardar Cambios
+                        {isSubmitting ? "Guardando..." : "Guardar Cambios"}
                       </button>
-                                            <button
+                      <button
+                        type="button"
                         className={`${stylesContrato.boton} ${stylesContrato.botonHoverRojo}`}
-                        style={{ textAlign: "center", width: "14rem"}}
+                        style={{ textAlign: "center", width: "14rem" }}
                         onClick={handleClick}
                       >
                         Cancelar Cambios
                       </button>
-                      </section>
-                        </section>
-                    </form>
+                    </section>
                   </section>
-                </section>
+                </form>
               </section>
             </section>
-          ))}
-        </>
-      )}
+          </section>
+        </section>
+      ))}
     </>
   );
 };
 
-const EliminarContrato = ({ eliminar, especialActivo }) => {
+const EliminarContrato = ({ eliminar = [], especialActivo }) => {
+  const listaEliminar = Array.isArray(eliminar) ? eliminar : [];
+
+  if (!especialActivo || listaEliminar.length === 0) {
+    return null;
+  }
+
   return (
     <>
-      {eliminar.length > 0 && (
-        <>
-          {eliminar.map((datosGet, index) => (
+      {listaEliminar.map((datosGet, index) => {
+        const nombreEmpresa = datosGet?.razon_social ?? "El contrato";
+        return (
+          <section
+            key={datosGet?.id_contrato ?? `elim-${index}`}
+            style={{
+              width: nombreEmpresa.length < 16 ? "auto" : undefined,
+              zIndex: 400,
+            }}
+            className={`animate__animated ${styleContenedorFixed.sectionEliminar} animate__fadeInUp`}
+          >
             <section
-              key={index}
-              style={{
-                width: datosGet.razon_social.length < 16 ? "auto" : "",
-                zIndex: "400",
-              }}
-              className={`animate__animated ${
-                styleContenedorFixed.sectionEliminar
-              } ${especialActivo ? "animate__fadeInUp" : "animate__fadeOutDown"}
-        `}
+              className={`${styleContenedorFixed.sectionInformacionEliminar} ${styleContenedorFixed.especialMente}`}
             >
               <section
-                className={`${
-                  especialActivo
-                    ? `${styleContenedorFixed.sectionInformacionEliminar} ${styleContenedorFixed.especialMente}`
-                    : styleContenedorFixed.sectionInformacionEliminar
-                }`}
+                className={`${styleContenedorFixed.contenedor} animate__animated`}
               >
-                <section
-                  className={`${styleContenedorFixed.contenedor} animate__animated`}
-                >
-                  <h2 className={styleContenedorFixed.tituloSection}>
-                    {datosGet.razon_social} Se Ha Eliminado Exitosamente.
-                  </h2>
-                </section>
+                <h2 className={styleContenedorFixed.tituloSection}>
+                  {nombreEmpresa} Se Ha Eliminado Exitosamente.
+                </h2>
               </section>
             </section>
-          ))}
-        </>
-      )}
+          </section>
+        );
+      })}
     </>
   );
 };

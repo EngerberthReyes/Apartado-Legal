@@ -14,7 +14,7 @@ const ListadoDemandas = ({ redireccionarNuevaDemanda, buttonText }) => {
   const fetchData = async () => {
     setIsLoading(true);
     try {
-      const url = "http://localhost:3000/api/ctss_demandas";
+      const url = "/API/ctss_demandas";
       const response = await axios.get(url);
       const resultadoObjeto = response.data.map((datosGet) => {
         if (datosGet.fecha_de_emision) {
@@ -56,7 +56,7 @@ const ListadoDemandas = ({ redireccionarNuevaDemanda, buttonText }) => {
           .includes(textFiltrado.toLowerCase()) ||
         elemento.fecha_de_emision
           .toLowerCase()
-          .includes(textFiltrado.toLowerCase())
+          .includes(textFiltrado.toLowerCase()),
     );
 
     setElementosFiltrados(elementosFiltrados);

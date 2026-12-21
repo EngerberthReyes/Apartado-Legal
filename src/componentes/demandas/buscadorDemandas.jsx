@@ -1,100 +1,108 @@
-import { useState, useEffect, useRef } from "react";
+"use client";
+
+import { useState, useEffect, useRef, useCallback } from "react";
+import useSWR from "swr";
 import stylesBusqueda from "./style-busqueda.module.css";
 import Loading from "./loading.jsx";
-import useSWR from "swr";
+
+const fetcher = async (url) => {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error("Error al cargar las demandas");
+  }
+  return response.json();
+};
+
+const normalizarTexto = (texto) => (texto ?? "").toString().toLowerCase();
 
 const BuscadorDemandas = ({ textosFiltrados }) => {
   const [valor, setValor] = useState("");
   const [mostrarContenido, setMostrarContenido] = useState(false);
+
   const inputRef = useRef(null);
-  const containerRef = useRef(null);
+  const rootRef = useRef(null);
 
-  const fetcher = async (url) => {
-    const response = await fetch(url);
-    return response.json();
-  };
+  const { data, error, isLoading } = useSWR("/API/ctss_demandas", fetcher, {
+    refreshInterval: 5000,
+  });
 
-  const { data: empresaDemanda, error: errorDemanda } = useSWR(
-    "http://localhost:3000/api/ctss_demandas",
-    fetcher,
-    {
-      refreshInterval: 1000,
-    }
+  const notificarFiltro = useCallback(
+    (nuevoTexto) => {
+      if (typeof textosFiltrados === "function") {
+        textosFiltrados(nuevoTexto);
+      }
+    },
+    [textosFiltrados],
   );
 
   const manejadorInput = (event) => {
-    const valor = event.target.value;
-    setValor(valor);
-    setMostrarContenido(valor.length > 0);
+    const nuevoValor = event.target.value;
+    setValor(nuevoValor);
+    setMostrarContenido(nuevoValor.trim().length > 0);
+    notificarFiltro(nuevoValor);
+  };
+
+  const seleccionarSugerencia = (textoSeleccionado) => {
+    setValor(textoSeleccionado);
+    setMostrarContenido(false);
+    notificarFiltro(textoSeleccionado);
   };
 
   const teclaPresionada = (event) => {
-    if (event.key === "Enter") {
-      setMostrarContenido(false);
-    } else if (event.key === "Tab") {
-      event.preventDefault();
-      inputRef.current.focus();
-    }
-  };
-
-  const contenedorClick = (event) => {
-    if (event.target.classList.contains("elemento")) {
-      const textoElemento = event.target.textContent;
-      setValor(textoElemento);
+    if (event.key === "Enter" || event.key === "Escape") {
       setMostrarContenido(false);
     }
   };
 
   useEffect(() => {
     const clickFuera = (event) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target)
-      ) {
+      if (rootRef.current && !rootRef.current.contains(event.target)) {
         setMostrarContenido(false);
       }
     };
 
     document.addEventListener("mousedown", clickFuera);
-
     return () => {
       document.removeEventListener("mousedown", clickFuera);
     };
   }, []);
 
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
+  if (error) {
+    return (
+      <section className={stylesBusqueda.contenedorPrincipal}>
+        <p className={stylesBusqueda.elemento}>
+          Error al cargar los resultados.
+        </p>
+      </section>
+    );
+  }
 
-    container.addEventListener("click", contenedorClick);
+  if (isLoading || !data) {
+    return <Loading />;
+  }
 
-    return () => {
-      container.removeEventListener("click", contenedorClick);
-    };
-  }, [empresaDemanda]);
+  const listaDemandas = Array.isArray(data)
+    ? data
+    : Array.isArray(data?.data)
+      ? data.data
+      : [];
 
-  if (errorDemanda) return <section>Error al Cargar Los Resultados...</section>;
-  if (!empresaDemanda) return <Loading />;
+  const termino = valor.trim().toLowerCase();
 
-  const elementosFiltrados = empresaDemanda.filter(
-    (dataGet) =>
-      dataGet.servicio_demandado.toLowerCase().includes(valor.toLowerCase()) ||
-      dataGet.tipo_de_servicio_demandado
-        .toLowerCase()
-        .includes(valor.toLowerCase())
-  );
+  const elementosFiltrados = listaDemandas.filter((item) => {
+    if (!termino) return true;
 
-  const enviarBusquedaFiltrada = () => {
-    textosFiltrados(valor);
-  };
-
-  enviarBusquedaFiltrada();
+    return (
+      normalizarTexto(item?.servicio_demandado).includes(termino) ||
+      normalizarTexto(item?.tipo_de_servicio_demandado).includes(termino)
+    );
+  });
 
   return (
     <section
+      ref={rootRef}
       style={{ position: "relative" }}
       className={`contenedor-principal ${stylesBusqueda.contenedorPrincipal}`}
-      tabIndex="0"
     >
       <section
         style={{
@@ -106,63 +114,70 @@ const BuscadorDemandas = ({ textosFiltrados }) => {
       >
         <input
           ref={inputRef}
-          className={`buscador ${stylesBusqueda.buscador}`}
-          placeholder="Nombre o Fecha de la Demanda"
           type="text"
-          onChange={manejadorInput}
-          onKeyPress={teclaPresionada}
+          className={`buscador ${stylesBusqueda.buscador}`}
+          placeholder="Nombre o tipo de servicio demandado"
           value={valor}
-          tabIndex="1"
+          onChange={manejadorInput}
+          onKeyDown={teclaPresionada}
+          onFocus={() => {
+            if (valor.trim().length > 0) {
+              setMostrarContenido(true);
+            }
+          }}
         />
       </section>
-      <section
-        ref={containerRef}
-        className={`container ${stylesBusqueda.container}`}
-        style={{
-          display: mostrarContenido ? "block" : "none",
-          zIndex: "250",
-          background: "#eeeeeee8",
-          height:
-            elementosFiltrados.length < 3
-              ? "auto"
-              : elementosFiltrados.length > 0
-              ? "40vh"
-              : "auto", // Ajuste de altura aquí
-          overflow: "auto",
-        }}
-      >
-        {elementosFiltrados.length === 0 ? (
-          <p className={stylesBusqueda.elemento}>Sin Resultados</p>
-        ) : (
-          elementosFiltrados.map((dataGet, index) => (
-            <>
-              <p className={`elemento ${stylesBusqueda.elemento}`} key={index}>
-                {dataGet.servicio_demandado}
-              </p>
-              <section key={`item-${index}-section`}>
+
+      {mostrarContenido && (
+        <section
+          className={`container ${stylesBusqueda.container}`}
+          style={{
+            display: "block",
+            zIndex: 250,
+            background: "#eeeeeee8",
+            height: elementosFiltrados.length < 3 ? "auto" : "40vh",
+            overflow: "auto",
+          }}
+        >
+          {elementosFiltrados.length === 0 ? (
+            <p className={stylesBusqueda.elemento}>Sin resultados</p>
+          ) : (
+            elementosFiltrados.map((item, index) => (
+              <section key={item.id ?? `demanda-${index}`}>
                 <p
-                  style={{ background: "#f2d709ab", color: "#000000" }}
-                  className={stylesBusqueda.elemento}
-                  key={`item-${index}-xd`}
-                >
-                  Tipo de Servicio Demandado:
-                </p>
-                <p
-                  style={{
-                    background: "#f2d709e8",
-                    color: "#000000",
-                    borderRadius: "5px",
-                  }}
                   className={`elemento ${stylesBusqueda.elemento}`}
-                  key={`item-${index}-type`}
+                  style={{ cursor: "pointer" }}
+                  onClick={() => seleccionarSugerencia(item.servicio_demandado)}
                 >
-                  {dataGet.tipo_de_servicio_demandado}
+                  {item.servicio_demandado}
                 </p>
+                <section>
+                  <p
+                    style={{ background: "#f2d709ab", color: "#000000" }}
+                    className={stylesBusqueda.elemento}
+                  >
+                    Tipo de Servicio Demandado:
+                  </p>
+                  <p
+                    style={{
+                      background: "#f2d709e8",
+                      color: "#000000",
+                      borderRadius: "5px",
+                      cursor: "pointer",
+                    }}
+                    className={`elemento ${stylesBusqueda.elemento}`}
+                    onClick={() =>
+                      seleccionarSugerencia(item.tipo_de_servicio_demandado)
+                    }
+                  >
+                    {item.tipo_de_servicio_demandado}
+                  </p>
+                </section>
               </section>
-            </>
-          ))
-        )}
-      </section>
+            ))
+          )}
+        </section>
+      )}
     </section>
   );
 };

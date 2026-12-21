@@ -1,246 +1,90 @@
-import styles from "../../app/contratos/styles-contratos.module.css";
 import styleContenedorFixed from "../informacionModal.module.css";
 
-const NotificacionCreacion = ({ weaActivaCreacion, estatusActivo }) => {
-  
-    console.log(weaActivaCreacion)
-    console.log(estatusActivo)
+const obtenerAncho = (index) => {
+  const texto = String(index ?? "");
+  return texto.length < 16 ? "auto" : "";
+};
+
+const renderNotificacion = ({
+  activa,
+  index,
+  estatusActivo,
+  mensaje,
+  estiloContenedor = {},
+}) => {
+  if (!activa) return null;
+
+  const claseInformacion = estatusActivo
+    ? `${styleContenedorFixed.sectionInformacionEliminar} ${styleContenedorFixed.especialMente}`
+    : styleContenedorFixed.sectionInformacionEliminar;
+
   return (
-    <>
-      {weaActivaCreacion ? (
-        <>
-          <section
-            style={{
-              width: "auto",
-              background: "green",
-              color: "white"
-            }}
-            className={`animate__animated ${styleContenedorFixed.sectionEliminar} animate__fadeInUp`}
-          >
-            <section
-              className={`${
-                estatusActivo
-                  ? `${styleContenedorFixed.sectionInformacionEliminar} ${styleContenedorFixed.especialMente}`
-                  : styleContenedorFixed.sectionInformacionEliminar
-              }`}
-            >
-              <section
-                className={`${styleContenedorFixed.contenedor} animate__animated`}
-              >
-                <h2 className={styleContenedorFixed.tituloSection}>
-                  El Contrato se Ha Creado Exitosamente.
-                </h2>
-              </section>
-            </section>
-          </section>
-        </>
-      ) : (
-        <>
-          <section
-            style={{
-              width: "auto",
-              background: "green",
-              color: "white"
-            }}
-            className={`animate__animated ${styleContenedorFixed.sectionEliminar} animate__fadeOutDown`}
-          >
-            <section
-              className={`${
-                estatusActivo
-                  ? `${styleContenedorFixed.sectionInformacionEliminar} ${styleContenedorFixed.especialMente}`
-                  : styleContenedorFixed.sectionInformacionEliminar
-              }`}
-            >
-              <section
-                className={`${styleContenedorFixed.contenedor} animate__animated`}
-              >
-                <h2 className={styleContenedorFixed.tituloSection}>
-                  El Contrato se Ha Creado Exitosamente.
-                </h2>
-              </section>
-            </section>
-          </section>
-        </>
-      )}
-    </>
+    <section
+      style={estiloContenedor}
+      className={`animate__animated ${styleContenedorFixed.sectionEliminar} animate__fadeInUp`}
+    >
+      <section className={claseInformacion}>
+        <section
+          className={`${styleContenedorFixed.contenedor} animate__animated`}
+        >
+          <h2 className={styleContenedorFixed.tituloSection}>{mensaje}</h2>
+        </section>
+      </section>
+    </section>
   );
 };
 
-const NotificacionVisualizar = ({ weaActiva, index, especialActivo }) => {
-  console.log(index)
-  return (
-    <>
-      {weaActiva ? (
-        <>
-          <section
-            style={{
-              width: index.length < 16 ? "auto" : "",
-              background: "white",
-            }}
-            className={`animate__animated ${styleContenedorFixed.sectionEliminar} animate__fadeInUp`}
-          >
-            <section
-              className={`${
-                especialActivo
-                  ? `${styleContenedorFixed.sectionInformacionEliminar} ${styleContenedorFixed.especialMente}`
-                  : styleContenedorFixed.sectionInformacionEliminar
-              }`}
-            >
-              <section
-                className={`${styleContenedorFixed.contenedor} animate__animated`}
-              >
-                <h2 className={styleContenedorFixed.tituloSection}>
-                  Visualizar el Contrato: {index}
-                </h2>
-              </section>
-            </section>
-          </section>
-        </>
-      ) : (
-        <>
-          <section
-            style={{
-              width: index.length < 16 ? "auto" : "",
-              background: "white",
-            }}
-            className={`animate__animated ${styleContenedorFixed.sectionEliminar} animate__fadeOutDown`}
-          >
-            <section
-              className={`${
-                especialActivo
-                  ? `${styleContenedorFixed.sectionInformacionEliminar} ${styleContenedorFixed.especialMente}`
-                  : styleContenedorFixed.sectionInformacionEliminar
-              }`}
-            >
-              <section
-                className={`${styleContenedorFixed.contenedor} animate__animated`}
-              >
-                <h2 className={styleContenedorFixed.tituloSection}>
-                  Visualizar el Contrato: {index}
-                </h2>
-              </section>
-            </section>
-          </section>
-        </>
-      )}
-    </>
-  );
-};
+const NotificacionCreacion = ({ weaActivaCreacion, estatusActivo }) =>
+  renderNotificacion({
+    activa: Boolean(weaActivaCreacion),
+    estatusActivo,
+    mensaje: "El Contrato se Ha Creado Exitosamente.",
+    estiloContenedor: {
+      width: "auto",
+      background: "green",
+      color: "white",
+    },
+  });
 
-const NotificacionEditar = ({ weaActivaEditar, index, especialActivo }) => {
-  return (
-    <>
-      {weaActivaEditar ? (
-        <>
-          <section
-            style={{ width: index.length < 16 ? "auto" : "" }}
-            className={`animate__animated ${styleContenedorFixed.sectionEliminar} animate__fadeInUp`}
-          >
-            <section
-              className={`${
-                especialActivo
-                  ? `${styleContenedorFixed.sectionInformacionEliminar} ${styleContenedorFixed.especialMente}`
-                  : styleContenedorFixed.sectionInformacionEliminar
-              }`}
-            >
-              <section
-                className={`${styleContenedorFixed.contenedor} animate__animated`}
-              >
-                <h2 className={styleContenedorFixed.tituloSection}>
-                  Editar el Contrato: {index}
-                </h2>
-              </section>
-            </section>
-          </section>
-        </>
-      ) : (
-        <>
-          <section
-            style={{ width: index.length < 16 ? "auto" : "" }}
-            className={`animate__animated ${styleContenedorFixed.sectionEliminar} animate__fadeOutDown`}
-          >
-            <section
-              className={`${
-                especialActivo
-                  ? `${styleContenedorFixed.sectionInformacionEliminar} ${styleContenedorFixed.especialMente}`
-                  : styleContenedorFixed.sectionInformacionEliminar
-              }`}
-            >
-              <section
-                className={`${styleContenedorFixed.contenedor} animate__animated`}
-              >
-                <h2 className={styleContenedorFixed.tituloSection}>
-                  Editar el Contrato: {index}
-                </h2>
-              </section>
-            </section>
-          </section>
-        </>
-      )}
-    </>
-  );
-};
+const NotificacionVisualizar = ({ weaActiva, index, especialActivo }) =>
+  renderNotificacion({
+    activa: Boolean(weaActiva),
+    index,
+    estatusActivo: especialActivo,
+    mensaje: `Visualizar el Contrato: ${index ?? ""}`,
+    estiloContenedor: {
+      width: obtenerAncho(index),
+      background: "white",
+    },
+  });
 
-const NotificacionEliminar = ({ weaActivaEliminar, index, especialActivo }) => {
-  return (
-    <>
-      {weaActivaEliminar ? (
-        <>
-          <section
-            style={{
-              width: index.length < 16 ? "auto" : "",
-              background: "red",
-              color: "white",
-            }}
-            className={`animate__animated ${styleContenedorFixed.sectionEliminar} animate__fadeInUp`}
-          >
-            <section
-              className={`${
-                especialActivo
-                  ? `${styleContenedorFixed.sectionInformacionEliminar} ${styleContenedorFixed.especialMente}`
-                  : styleContenedorFixed.sectionInformacionEliminar
-              }`}
-            >
-              <section
-                className={`${styleContenedorFixed.contenedor} animate__animated`}
-              >
-                <h2 className={styleContenedorFixed.tituloSection}>
-                  Eliminar el Contrato: {index}
-                </h2>
-              </section>
-            </section>
-          </section>
-        </>
-      ) : (
-        <>
-          <section
-            style={{
-              width: index.length < 16 ? "auto" : "",
-              background: "red",
-              color: "white",
-            }}
-            className={`animate__animated ${styleContenedorFixed.sectionEliminar} animate__fadeOutDown`}
-          >
-            <section
-              className={`${
-                especialActivo
-                  ? `${styleContenedorFixed.sectionInformacionEliminar} ${styleContenedorFixed.especialMente}`
-                  : styleContenedorFixed.sectionInformacionEliminar
-              }`}
-            >
-              <section
-                className={`${styleContenedorFixed.contenedor} animate__animated`}
-              >
-                <h2 className={styleContenedorFixed.tituloSection}>
-                  Eliminar el Contrato: {index}
-                </h2>
-              </section>
-            </section>
-          </section>
-        </>
-      )}
-    </>
-  );
-};
+const NotificacionEditar = ({ weaActivaEditar, index, especialActivo }) =>
+  renderNotificacion({
+    activa: Boolean(weaActivaEditar),
+    index,
+    estatusActivo: especialActivo,
+    mensaje: `Editar el Contrato: ${index ?? ""}`,
+    estiloContenedor: {
+      width: obtenerAncho(index),
+    },
+  });
 
-export { NotificacionVisualizar, NotificacionEditar, NotificacionEliminar, NotificacionCreacion };
+const NotificacionEliminar = ({ weaActivaEliminar, index, especialActivo }) =>
+  renderNotificacion({
+    activa: Boolean(weaActivaEliminar),
+    index,
+    estatusActivo: especialActivo,
+    mensaje: `Eliminar el Contrato: ${index ?? ""}`,
+    estiloContenedor: {
+      width: obtenerAncho(index),
+      background: "red",
+      color: "white",
+    },
+  });
+
+export {
+  NotificacionVisualizar,
+  NotificacionEditar,
+  NotificacionEliminar,
+  NotificacionCreacion,
+};

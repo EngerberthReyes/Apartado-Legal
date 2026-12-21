@@ -1,107 +1,109 @@
-import { useState, useEffect, useRef } from "react";
+"use client";
+
+import { useState, useEffect, useRef, useCallback } from "react";
+import useSWR from "swr";
 import stylesBusqueda from "./style-busqueda.module.css";
 import Loading from "./loading.jsx";
-import useSWR from "swr";
+
+const fetcher = async (url) => {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error("Error al cargar los contratos");
+  }
+  return response.json();
+};
+
+const normalizarTexto = (texto) => (texto ?? "").toString().toLowerCase();
 
 const BuscadorContratos = ({ textosFiltrados }) => {
   const [valor, setValor] = useState("");
   const [mostrarContenido, setMostrarContenido] = useState(false);
-  const inputRef = useRef(null);
-  const containerRef = useRef(null);
 
-  const fetcher = async (url) => {
-    const response = await fetch(url);
-    return response.json();
+  const inputRef = useRef(null);
+  const rootRef = useRef(null);
+
+  const { data, error, isLoading } = useSWR("/API/ctss_contratos", fetcher, {
+    refreshInterval: 5000,
+  });
+
+  const notificarFiltro = useCallback(
+    (nuevoTexto) => {
+      if (typeof textosFiltrados === "function") {
+        textosFiltrados(nuevoTexto);
+      }
+    },
+    [textosFiltrados],
+  );
+
+  const manejadorInput = (event) => {
+    const nuevoValor = event.target.value;
+    setValor(nuevoValor);
+    setMostrarContenido(nuevoValor.trim().length > 0);
+    notificarFiltro(nuevoValor);
   };
 
-  const { data: contratosData, error: contratosError } = useSWR(
-    "http://localhost:3000/api/ctss_demandas",
-    fetcher,
-    {
-      refreshInterval: 1000,
-    }
-  );
-  const manejadorInput = (event) => {
-    const valor = event.target.value;
-    setValor(valor);
-    setMostrarContenido(valor.length > 0);
+  const seleccionarSugerencia = (textoSeleccionado) => {
+    setValor(textoSeleccionado);
+    setMostrarContenido(false);
+    notificarFiltro(textoSeleccionado);
   };
 
   const letraPresionada = (event) => {
-    if (event.key === "Enter") {
-      setMostrarContenido(false);
-    } else if (event.key === "Tab") {
-      event.preventDefault();
-      inputRef.current.focus();
-    }
-  };
-
-  const ContenedorClick = (event) => {
-    if (event.target.classList.contains("elemento")) {
-      const textoElemento = event.target.textContent;
-      setValor(textoElemento);
+    if (event.key === "Enter" || event.key === "Escape") {
       setMostrarContenido(false);
     }
   };
 
   useEffect(() => {
     const clickFuera = (event) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target)
-      ) {
+      if (rootRef.current && !rootRef.current.contains(event.target)) {
         setMostrarContenido(false);
       }
     };
 
     document.addEventListener("mousedown", clickFuera);
-
     return () => {
       document.removeEventListener("mousedown", clickFuera);
     };
   }, []);
 
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    container.addEventListener("click", ContenedorClick);
-
-    return () => {
-      container.removeEventListener("click", ContenedorClick);
-    };
-  }, [contratosData]);
-
-  if (contratosError)
+  if (error) {
     return (
-      <section>Error al Cargar Las Predicciones de Los Registros...</section>
+      <section className={stylesBusqueda.contenedorPrincipal}>
+        <p className={stylesBusqueda.elemento}>
+          Error al cargar las predicciones de los registros.
+        </p>
+      </section>
     );
-  if (!contratosData) return <Loading />;
-
-  const elementosFiltrados = contratosData.filter(
-    (dataGet) => {
-    if (dataGet.id_tipo_contrato <= 3) {
-      return (
-        dataGet.razon_social.toLowerCase().includes(valor.toLowerCase()) ||
-        dataGet.categoria_empresa.toLowerCase().includes(valor.toLowerCase())
-      );
-    } else {
-      return false;
-    }
   }
-  );
 
-  const enviarBusquedaFiltrada = () => {
-    textosFiltrados(valor);
-  };
+  if (isLoading || !data) {
+    return <Loading />;
+  }
 
-  enviarBusquedaFiltrada();
+  const listaContratos = Array.isArray(data)
+    ? data
+    : Array.isArray(data?.data)
+      ? data.data
+      : [];
+
+  const termino = valor.trim().toLowerCase();
+
+  const elementosFiltrados = listaContratos.filter((item) => {
+    if (Number(item?.id_tipo_contrato) > 3) return false;
+    if (!termino) return true;
+
+    return (
+      normalizarTexto(item?.razon_social).includes(termino) ||
+      normalizarTexto(item?.categoria_empresa).includes(termino)
+    );
+  });
 
   return (
     <section
+      ref={rootRef}
       style={{ position: "relative" }}
       className={`contenedor-principal ${stylesBusqueda.contenedorPrincipal}`}
-      tabIndex="0"
     >
       <section
         style={{
@@ -112,79 +114,74 @@ const BuscadorContratos = ({ textosFiltrados }) => {
           justifyContent: "flex-end",
         }}
       >
-        <p style={{ fontSize: "15px" }}>Buscador de Demandas en los Servicios:</p>
+        <p style={{ fontSize: "15px" }}>Buscador de Contratos en Servicios:</p>
         <input
           ref={inputRef}
-          className={`buscador ${stylesBusqueda.buscador}`}
-          placeholder="Ejem: Nombre o Fecha de la Demanda Sin '-'"
           type="text"
-          onChange={manejadorInput}
-          onKeyPress={letraPresionada}
+          className={`buscador ${stylesBusqueda.buscador}`}
+          placeholder="Ej.: Razón social o tipo de servicio"
           value={valor}
-          tabIndex="1"
+          onChange={manejadorInput}
+          onKeyDown={letraPresionada}
+          onFocus={() => {
+            if (valor.trim().length > 0) {
+              setMostrarContenido(true);
+            }
+          }}
         />
       </section>
-      <section
-        ref={containerRef}
-        className={`container ${stylesBusqueda.container}`}
-        style={{
-          display: mostrarContenido ? "block" : "none",
-          zIndex: "250",
-          top: "4.4rem",
-          background: "#eeeeeee8",
-          height:
-            elementosFiltrados.length < 3
-              ? "auto"
-              : elementosFiltrados.length > 0
-              ? "40vh"
-              : "auto",
-          overflow: "auto",
-        }}
-      >
-        {elementosFiltrados.length === 0 ? (
-          <p className={stylesBusqueda.elemento}>Sin Resultados.</p>
-        ) : (
-          elementosFiltrados.map((dataGet, index) => (
-            <section key={`item-${index}`}>
-              {(dataGet.razon_social
-                .toLowerCase()
-                .includes(valor.toLowerCase()) ||
-                dataGet.categoria_empresa
-                  .toLowerCase()
-                  .includes(valor.toLowerCase())) && (
-                <>
+
+      {mostrarContenido && (
+        <section
+          className={`container ${stylesBusqueda.container}`}
+          style={{
+            display: "block",
+            zIndex: 250,
+            top: "4.4rem",
+            background: "#eeeeeee8",
+            height: elementosFiltrados.length < 3 ? "auto" : "40vh",
+            overflow: "auto",
+          }}
+        >
+          {elementosFiltrados.length === 0 ? (
+            <p className={stylesBusqueda.elemento}>Sin resultados.</p>
+          ) : (
+            elementosFiltrados.map((item, index) => (
+              <section key={item.id ?? `contrato-${index}`}>
+                <p
+                  className={`elemento ${stylesBusqueda.elemento}`}
+                  style={{ cursor: "pointer" }}
+                  onClick={() => seleccionarSugerencia(item.razon_social)}
+                >
+                  {item.razon_social}
+                </p>
+                <section>
                   <p
-                    className={`elemento ${stylesBusqueda.elemento}`}
-                    key={`item-${index}-service`}
+                    style={{ background: "#f2d709ab", color: "#000000" }}
+                    className={stylesBusqueda.elemento}
                   >
-                    {dataGet.razon_social}
+                    Tipo de Servicio:
                   </p>
-                  <section key={`item-${index}-section`}>
-                    <p
-                      style={{ background: "#f2d709ab", color: "#000000" }}
-                      className={stylesBusqueda.elemento}
-                      key={`item-${index}-xd`}
-                    >
-                      Tipo de Servicio:
-                    </p>
-                    <p
-                      style={{
-                        background: "#f2d709e8",
-                        color: "#000000",
-                        borderRadius: "5px",
-                      }}
-                      className={`elemento ${stylesBusqueda.elemento}`}
-                      key={`item-${index}-type`}
-                    >
-                      {dataGet.categoria_empresa}
-                    </p>
-                  </section>
-                </>
-              )}
-            </section>
-          ))
-        )}
-      </section>
+                  <p
+                    style={{
+                      background: "#f2d709e8",
+                      color: "#000000",
+                      borderRadius: "5px",
+                      cursor: "pointer",
+                    }}
+                    className={`elemento ${stylesBusqueda.elemento}`}
+                    onClick={() =>
+                      seleccionarSugerencia(item.categoria_empresa)
+                    }
+                  >
+                    {item.categoria_empresa}
+                  </p>
+                </section>
+              </section>
+            ))
+          )}
+        </section>
+      )}
     </section>
   );
 };

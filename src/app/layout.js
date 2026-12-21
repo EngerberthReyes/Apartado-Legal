@@ -1,18 +1,26 @@
-import { Inter } from 'next/font/google'
-import './globals.css'
+import { Inter } from "next/font/google";
+import "./globals.css";
 import "./animate.min.css";
 
-const inter = Inter({ subsets: ['latin'] })
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "600", "700"],
+  display: "swap",
+});
 
 export const metadata = {
-  title: 'Apartado Legal',
-  description: 'Sistema de Gestion de Paquetes Turisticos',
-}
+  title: {
+    default: "Gestión de Contratos y Demandas",
+    template: "%s | Gestión de Contratos y Demandas",
+  },
+  description:
+    "Sistema de gestión de paquetes turísticos, contratos de servicios y seguros, y demandas.",
+};
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="es">
-      <body>{children}</body>
+    <html lang="es" className="dark">
+      <body className={inter.className}>{children}</body>
     </html>
-  )
+  );
 }

@@ -1,1434 +1,743 @@
 "use client";
-import styles from "../app/styles-index.module.css";
-import stylesContrato from "./styles-nuevocontrato.module.css";
-import { useState, useEffect, useRef } from "react";
+
+import { useState, useEffect, useMemo } from "react";
 import Image from "next/image";
 import axios from "axios";
 import { useForm } from "react-hook-form";
-import {
-  NotificacionCreacion
-} from "./notificaciones/notificaciones-amarillas.jsx";
+import stylesContrato from "./styles-nuevocontrato.module.css";
+import { NotificacionCreacion } from "./notificaciones/notificaciones-amarillas.jsx";
 
+const TAMANO_MAX_FIRMA = 5 * 1024 * 1024; // 5 MB
+const SIN_SERVICIO = "Servicio No Seleccionado";
+
+const METODOS_PAGO_ID = {
+  Divisas: 1,
+  Transferencia: 2,
+};
+
+/* -------------------------------------------------------------------------- */
+/*  Configuración por tipo de seguro                                          */
+/* -------------------------------------------------------------------------- */
+const SEGUROS = {
+  Vida: {
+    idTipo: 4,
+    titulo: "Contrato Para Seguros de Vida",
+    prestadores: "Prestadores del Seguro de Vida",
+    etiquetaTipo: "Vida",
+    aplicaA: "Este contrato de seguros de vida se aplica a",
+    clausulaI: {
+      titulo: "Cobertura del Seguro de Vida",
+      intro:
+        "El Prestador se compromete a proporcionar seguros de vida integrales para los beneficiarios designados. La cobertura del seguro de vida incluye:",
+      items: [
+        "Beneficio por fallecimiento.",
+        "Beneficios adicionales por accidentes.",
+        "Beneficios por enfermedades graves.",
+      ],
+    },
+    clausulaII: {
+      titulo: "Cobertura y Beneficios Esperados",
+      intro: "Los beneficios que se esperan del seguro de vida son:",
+      items: [
+        "Cobertura de Fallecimiento: El asegurador proporcionará una suma asegurada en caso de fallecimiento del asegurado, destinada a beneficiarios designados para ayudar a cubrir gastos y proporcionar apoyo financiero en momentos difíciles.",
+        "Beneficios Adicionales: Además de la cobertura básica, el contrato de seguro puede incluir beneficios adicionales como cobertura por fallecimiento accidental, enfermedades críticas o invalidez total y permanente, según los términos acordados.",
+        "Asistencia en Vida: El asegurador puede ofrecer servicios de asistencia en vida, como asesoramiento médico telefónico, programas de bienestar y descuentos en servicios de salud, para promover el bienestar general del asegurado.",
+        "Flexibilidad en Pago de Primas: El contrato puede permitir flexibilidad en el pago de primas, como opciones de pago mensual, trimestral o anual, para adaptarse a las necesidades financieras del asegurado.",
+        "Proceso de Reclamación: El asegurador se compromete a facilitar un proceso de reclamación ágil y eficiente para que los beneficiarios puedan recibir los beneficios en caso de fallecimiento del asegurado, con un servicio al cliente dedicado para atender cualquier pregunta o inquietud.",
+        "Protección y Seguridad Financiera: El seguro de vida proporciona una capa adicional de protección y seguridad financiera para el asegurado y sus seres queridos, asegurando que estén preparados financieramente para hacer frente a circunstancias adversas.",
+      ],
+    },
+    clausulaIII: {
+      titulo: "Capacidad Máxima de Personas en el Seguro",
+      texto:
+        "Este seguro ofrece una cantidad máxima de personas a asegurar en este seguro de:",
+    },
+    sujetoPago: "El Servicio",
+    clausulaVI: {
+      titulo: "Vigencia del Servicio",
+      texto: "Este Seguro tendrá una duración de vigencia desde el",
+    },
+    tituloIncumplimiento: "Cláusula de Incumplimiento",
+  },
+
+  "Seguro Transporte": {
+    idTipo: 5,
+    titulo: "Contrato Para Seguros de Transportes",
+    prestadores: "Prestadores del Seguro de Transporte",
+    etiquetaTipo: "Transporte",
+    aplicaA: "Este contrato de seguros de transporte se aplica a",
+    clausulaI: {
+      titulo: "Cobertura y Compromisos del Seguro de Transporte",
+      intro:
+        "El asegurador se compromete a proporcionar seguros de transporte seguros y eficientes para los pasajeros. Los seguros de transporte incluyen:",
+      items: ["Asistencia en caso de necesidades en los transportes"],
+    },
+    clausulaII: {
+      titulo: "Alcance y Resultados Esperados",
+      intro: "Los resultados esperados del seguro de transporte son:",
+      items: [
+        "Atención a cualquier inconveniente con el transporte durante el viaje.",
+      ],
+    },
+    clausulaIII: {
+      titulo: "Capacidad Máxima de Personas Aptas Para El Seguro",
+      texto:
+        "Este Seguro ofrece una cantidad máxima de medios de transporte a asegurar de:",
+    },
+    sujetoPago: "El Seguro",
+    clausulaVI: {
+      titulo: "Vigencia del Seguro",
+      texto:
+        "Este Seguro destinado al Transporte tendrá una duración de vigencia desde el",
+    },
+    tituloIncumplimiento: "Cláusulas de Incumplimiento",
+  },
+
+  Mortuorio: {
+    idTipo: 6,
+    titulo: "Contrato Para Seguros Mortuorios",
+    prestadores: "Prestadores de los Seguros Mortuorios",
+    etiquetaTipo: "Mortuorio",
+    aplicaA: "Este contrato de seguros mortuorios se aplica a",
+    clausulaI: {
+      titulo: "Cobertura y Compromisos del Seguro Mortuorio",
+      intro:
+        "El Asegurador se compromete a proporcionar servicios de alta calidad para los clientes en el marco del seguro mortuorio. Los servicios incluyen:",
+      items: [
+        "Suministro de ataúdes y urnas de calidad para eventos conmemorativos.",
+        "Mantenimiento de la limpieza y la higiene en todas las áreas destinadas a los servicios funerarios.",
+        "Atención al cliente profesional y cortés durante el proceso de organización y ejecución de los servicios funerarios.",
+        "Garantía de seguridad en todos los aspectos relacionados con la manipulación y el transporte de los restos mortales.",
+      ],
+    },
+    clausulaII: {
+      titulo: "Alcance y Resultados Esperados",
+      intro:
+        "Los resultados que se esperan del seguro de atención funeraria son:",
+      items: [
+        "Calidad en la preparación: El seguro funerario se compromete a proporcionar una preparación de alta calidad para los restos mortales, asegurando el respeto y la dignidad en todo momento.",
+        "Variedad de opciones: El seguro funerario ofrecerá una amplia gama de opciones y paquetes para los servicios conmemorativos, permitiendo a los clientes personalizar y adaptar los arreglos según sus preferencias y necesidades.",
+        "Atención al cliente: El seguro funerario proporcionará un servicio al cliente compasivo y profesional, brindando apoyo emocional y ayudando a los clientes a navegar por el proceso de organización de los servicios funerarios.",
+        "Ambiente y cuidado: El seguro funerario mantendrá un ambiente tranquilo, sereno y respetuoso en todas las instalaciones, garantizando un entorno adecuado para que los familiares y amigos puedan despedirse y honrar a sus seres queridos.",
+      ],
+    },
+    clausulaIII: {
+      titulo: "Capacidad Máxima de Personas en el Servicio",
+      texto:
+        "Este seguro abarca una cantidad máxima de personas a asegurar en los siniestros durante el paquete turístico de:",
+    },
+    sujetoPago: "El Servicio",
+    clausulaVI: {
+      titulo: "Vigencia del Servicio",
+      texto:
+        "Este Servicio destinado al Seguro Mortuorio tendrá una duración de vigencia desde el",
+    },
+    tituloIncumplimiento: "Cláusulas de Incumplimiento",
+  },
+};
+
+/* -------------------------------------------------------------------------- */
+/*  Utilidades                                                                */
+/* -------------------------------------------------------------------------- */
+const fechaLocalHoy = () => {
+  const d = new Date();
+  const mes = String(d.getMonth() + 1).padStart(2, "0");
+  const dia = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mes}-${dia}`;
+};
+
+const extraerLista = (payload) => {
+  if (!payload) return [];
+  if (Array.isArray(payload)) {
+    return Array.isArray(payload[0]) ? payload[0] : payload;
+  }
+  for (const clave of [
+    "data",
+    "rows",
+    "resultados",
+    "contratos",
+    "empresas",
+    "representantes",
+  ]) {
+    if (Array.isArray(payload[clave])) {
+      return payload[clave];
+    }
+  }
+  return [];
+};
+
+const obtenerNombreEmpresa = (s) =>
+  s?.razon_social ?? s?.nombre_empresa ?? s?.empresa ?? s?.nombre ?? "";
+
+const obtenerNombreRepresentante = (r) =>
+  r?.nombre ?? r?.nombre_completo ?? r?.representante_legal ?? "";
+
+const estiloFirma = {
+  borderRadius: "0.5rem",
+  boxShadow: "#eeeeee17 0.5rem 0.5rem 1rem, #eeeeee17 -0.5em -0.5rem 1rem",
+  marginBottom: "10px",
+};
+
+const estiloTextoFirma = {
+  textAlign: "center",
+  fontSize: "23px",
+  wordBreak: "break-word",
+};
+
+/* -------------------------------------------------------------------------- */
+/*  Subcomponentes                                                            */
+/* -------------------------------------------------------------------------- */
+const Clausula = ({ titulo, children }) => (
+  <section className={stylesContrato.sectionParteUno}>
+    <h1 className={stylesContrato.tituloHeader}>{titulo}</h1>
+    {children}
+  </section>
+);
+
+const ErrorCampo = ({ error }) =>
+  error ? <p className={stylesContrato.errorInput}>{error.message}</p> : null;
+
+/* -------------------------------------------------------------------------- */
+/*  Componente principal                                                      */
+/* -------------------------------------------------------------------------- */
 const ContratoSeguro = ({
-  redireccionarContratos,
-  redireccionarDemandas,
   actualizarVisibilidadContenedor,
   contratoSeguroDom,
   contratoServicioDom,
-  aparecerOpciones,
-  obtenerValorTipoContrato,
-  obtenerValorServicio,
-  obtenerValorSeguro,
-  handleChange,
-  handleChangeUno,
-  handleChangeDos,
-  agregarNombreServicio,
-  opcionServicio,
   redireccionarNuevoContrato,
-  setOpcionSeleccionada,
   setOpcionServicio,
   opcionSeguro,
-  loadingData
+  loadingData,
 }) => {
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    watch,
+    getValues,
     reset,
-  } = useForm();
+    formState: { errors },
+  } = useForm({
+    defaultValues: { tipo_empresa: "", firma_representante_legal: "" },
+  });
 
-     const [fechaActual, setFechaActual] = useState('');
+  const config = SEGUROS[opcionSeguro];
+  const fechaActual = useMemo(fechaLocalHoy, []);
 
- useEffect(() => {
-    const fechaHoy = new Date().toISOString().split('T')[0];
-    setFechaActual(fechaHoy);
- }, []);
-
-  const [representanteLegal, setRepresentanteLegal] = useState([]);
-  const [metodoPago, setMetodoPago] = useState([]);
   const [seguros, setSeguros] = useState([]);
-  const [servicioSeleccionado, setservicioSeleccionado] = useState(
-    "Servicio No Seleccionado"
+  const [representantes, setRepresentantes] = useState([]);
+  const [cargandoEmpresas, setCargandoEmpresas] = useState(false);
+  const [firmaArchivo, setFirmaArchivo] = useState(null);
+  const [firmaPreview, setFirmaPreview] = useState(null);
+  const [errorFirma, setErrorFirma] = useState("");
+  const [errorEnvio, setErrorEnvio] = useState("");
+  const [enviando, setEnviando] = useState(false);
+
+  const empresaSeleccionada = watch("tipo_empresa");
+  const representanteSeleccionado = watch("firma_representante_legal");
+  const fechaInicio = watch("fecha_inicio");
+
+  const representanteActual = representantes.find(
+    (r) => obtenerNombreRepresentante(r) === representanteSeleccionado,
   );
-  const [RepresentanteLegalSeleccionado, setRepresentanteLegalSeleccionado] =
-    useState("Sin Firmar");
-  const [isLoading, setIsLoading] = useState(false);
-  const [nombreImagen, setNombreImagen] = useState();
-const [imagen, setImagen] = useState();
-const [imagenAgregada, setImagenAgregada] = useState();
 
-const [nombreImagenDos, setNombreImagenDos] = useState();
-const [imagenDos, setImagenDos] = useState();
-const [imagenAgregadaDos, setImagenAgregadaDos] = useState();
-const [verificador, setVerificador] = useState(false);
-const [especialActivoA, setEspecialActivoA] = useState(false)      
-
-
-
-  const manejadorDeRepresentante = (event) => {
-    if (event.target.value === "Seleccione") {
-      setRepresentanteLegalSeleccionado("Sin Firmar");
-    } else {
-      setRepresentanteLegalSeleccionado(event.target.value);
-    }
-  };
-console.log(seguros)
-  const fetchData = async (opcionSeguro) => {
-    setIsLoading(true);
-    try {
-      const metodoPagoUrl = "http://localhost:3000/api/ctss_metodo_pago";
-      const responseMetodoPago = await axios.get(metodoPagoUrl);
-      const resultadoMetodoPago = responseMetodoPago.data;
-      if (opcionSeguro === "Vida") {
-        const urlServicios = `http://localhost:3000/api/ctss_tipos_seguros/${4}`;
-
-        const responseServicio = await axios.get(urlServicios);
-
-        const resultadoObjetoServicio = responseServicio.data;
-
-        setSeguros(resultadoObjetoServicio);
-      } else if (opcionSeguro === "Seguro Transporte") {
-        const urlServicios = `http://localhost:3000/api/ctss_tipos_seguros/${5}`;
-        const urlRepresentantes = `http://localhost:3000/api/ctss_representantes_legales/${5}`;
-        const responseServicio = await axios.get(urlServicios);
-        const responseRepresentante = await axios.get(urlRepresentantes);
-        const resultadoObjetoRepresentante = responseRepresentante.data;
-        setRepresentanteLegal(resultadoObjetoRepresentante);
-
-        const resultadoObjetoServicio = responseServicio.data;
-        setSeguros(resultadoObjetoServicio);
-      } else if (opcionSeguro === "Mortuorio") {
-                const urlServicios = `http://localhost:3000/api/ctss_tipos_seguros/${6}`;
-        const urlRepresentantes = `http://localhost:3000/api/ctss_representantes_legales/${6}`;
-        const responseServicio = await axios.get(urlServicios);
-        const responseRepresentante = await axios.get(urlRepresentantes);
-        const resultadoObjetoRepresentante = responseRepresentante.data;
-        setRepresentanteLegal(resultadoObjetoRepresentante);
-
-        const resultadoObjetoServicio = responseServicio.data;
-        setSeguros(resultadoObjetoServicio);
-      } else {
-        setRepresentanteLegal([]);
-      }
-
-      setMetodoPago(resultadoMetodoPago);
-    } catch (error) {
-      console.error("Error:", error);
-    } finally {
-
-      setIsLoading(false);
-    }
-  };
-
+  /* ---- Carga de empresas al cambiar el tipo de seguro ---- */
   useEffect(() => {
-    fetchData(opcionSeguro);
-  }, [opcionSeguro]);
+    let cancelado = false;
 
+    reset({ tipo_empresa: "", firma_representante_legal: "" });
+    setSeguros([]);
+    setRepresentantes([]);
+    setFirmaArchivo(null);
+    setFirmaPreview(null);
+    setErrorFirma("");
+    setErrorEnvio("");
 
-  const handleServiceChange = async (event) => {
-    if (event.target.value === "Seleccione") {
-      setservicioSeleccionado("Servicio No Seleccionado");
-    } else {
-      setservicioSeleccionado(event.target.value);
-      const urlRepresentantes = `http://localhost:3000/api/ctss_representantes_legales/${event.target.value}`;
-      console.log(urlRepresentantes);
-      const responseRepresentante = await axios.get(urlRepresentantes);
-      const resultadoObjetoRepresentante = responseRepresentante.data;
-      setRepresentanteLegal(resultadoObjetoRepresentante);
+    if (!config?.idTipo) return;
+
+    const cargarEmpresas = async () => {
+      setCargandoEmpresas(true);
+      try {
+        const { data } = await axios.get(
+          `/API/ctss_tipos_seguros/${config.idTipo}`,
+        );
+        if (!cancelado) {
+          setSeguros(extraerLista(data));
+        }
+      } catch (error) {
+        if (!cancelado) {
+          console.error("Error al cargar empresas de seguros:", error);
+          setSeguros([]);
+        }
+      } finally {
+        if (!cancelado) {
+          setCargandoEmpresas(false);
+        }
+      }
+    };
+
+    cargarEmpresas();
+    return () => {
+      cancelado = true;
+    };
+  }, [config, reset]);
+
+  /* ---- Vista previa de la firma ---- */
+  useEffect(() => {
+    if (!firmaArchivo) {
+      setFirmaPreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(firmaArchivo);
+    setFirmaPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [firmaArchivo]);
+
+  /* ---- Handlers ---- */
+  const cargarRepresentantes = async (razonSocial) => {
+    setRepresentantes([]);
+    if (!razonSocial) return;
+    try {
+      const { data } = await axios.get(
+        `/API/ctss_representantes_legales/${encodeURIComponent(razonSocial)}`,
+      );
+      setRepresentantes(extraerLista(data));
+    } catch (error) {
+      console.error("Error al cargar los representantes:", error);
+      setRepresentantes([]);
     }
   };
-const xd = () => {
-        setVerificador(true)
-          setEspecialActivoA(true); 
 
-}
+  const manejarArchivoFirma = (event) => {
+    const archivo = event.target.files?.[0];
+    if (!archivo) return;
 
+    if (!/^image\/(png|jpe?g)$/.test(archivo.type)) {
+      setErrorFirma("La firma debe ser una imagen PNG o JPG.");
+      return;
+    }
+    if (archivo.size > TAMANO_MAX_FIRMA) {
+      setErrorFirma("La firma no puede pesar más de 5 MB.");
+      return;
+    }
+    setErrorFirma("");
+    setFirmaArchivo(archivo);
+  };
 
+  const cerrarFormulario = () => {
+    setFirmaArchivo(null);
+    setFirmaPreview(null);
+    actualizarVisibilidadContenedor?.(contratoServicioDom, false);
+    actualizarVisibilidadContenedor?.(contratoSeguroDom, false);
+    reset();
+    redireccionarNuevoContrato?.();
+  };
+
+  const cancelar = () => {
+    setOpcionServicio?.(null);
+    cerrarFormulario();
+  };
 
   const onSubmit = async (datos) => {
-     if (representanteLegal.length > 0 && imagenDos) {
-xd()
+    if (!firmaArchivo) {
+      setErrorFirma("Paquetes Turísticos aún no ha firmado.");
+      return;
+    }
+
+    setErrorEnvio("");
+    setEnviando(true);
+
     try {
-      const urlContrato = "http://localhost:3000/api/ctss_contratos";
-    const formularioImagen = new FormData();
+      const formularioImagen = new FormData();
+      formularioImagen.append("file", firmaArchivo);
 
-  formularioImagen.append('file', imagenDos);
+      await axios.post("/API/ctss_contratos_imagenes", formularioImagen, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
 
-  console.log(imagenDos)
-  
-const urlSubidaImagen = "http://localhost:3000/api/ctss_contratos_imagenes"
+      await axios.post("/API/ctss_contratos", {
+        ...datos,
+        id_metodo_pago:
+          METODOS_PAGO_ID[datos.id_metodo_pago] ?? datos.id_metodo_pago,
+        firma_paquete_turistico: `/${firmaArchivo.name}`,
+        tipo_contrato: opcionSeguro,
+      });
 
-const resolverPeticion = await axios.post(urlSubidaImagen, formularioImagen, {
-    headers: {
-      'Content-Type': 'multipart/form-data'
-      }});
-      const datosRecibidos = { ...datos, firma_paquete_turistico: `http://localhost:3000/${imagenDos.name}`, tipo_contrato: opcionSeguro }
-      console.log(datosRecibidos)
-      const responseServicio = await axios.post(urlContrato, datosRecibidos);
-      
-
+      setOpcionServicio?.("Tipo de Seguro");
+      cerrarFormulario();
+      loadingData?.();
     } catch (error) {
       console.error(error);
+      setErrorEnvio(
+        "No se pudo crear el contrato. Revise los datos e inténtelo de nuevo.",
+      );
     } finally {
-                   setEspecialActivoA(false)
-              setVerificador(false)
-            setImagenAgregada(null);
-            setImagenAgregadaDos(null);
-            setOpcionServicio("Tipo de Seguro")
-            actualizarVisibilidadContenedor(contratoServicioDom, false);
-            actualizarVisibilidadContenedor(contratoSeguroDom, false);
-            reset();
-            loadingData();
-            setImagenDos("")
-   redireccionarNuevoContrato();
-    } 
-
-    } else {
-        alert("Paquetes Turisticos Aún No Ha Firmado.")
-      }
+      setEnviando(false);
+    }
   };
 
-const obtenerImagen = (event, identificador) => {
-  const archivo = event.target.files[0];
-  const nombreImage = archivo.name;
+  if (!config) return null;
 
-  if (identificador === 2) {
-    setImagenDos(archivo);
-    setNombreImagenDos(nombreImage);
-    const obtenerImagenValorDos = URL.createObjectURL(archivo);
-    setImagenAgregadaDos(obtenerImagenValorDos);
-  } else if (identificador === 1) {
-    setImagen(archivo);
-    setNombreImagen(nombreImage);
-    const obtenerImagenValor = URL.createObjectURL(archivo);
-    setImagenAgregada(obtenerImagenValor);
-  }
-};
-
-const funcionReset = () => {
-              setImagenAgregada(null);
-            setImagenAgregadaDos(null);
-            setOpcionServicio(null)
-            actualizarVisibilidadContenedor(contratoServicioDom, false);
-            actualizarVisibilidadContenedor(contratoSeguroDom, false);
-            reset();
-   redireccionarNuevoContrato();
-}
-
-
-console.log(opcionSeguro)
+  const { clausulaI, clausulaII, clausulaIII, clausulaVI } = config;
+  const nombreEmpresa = empresaSeleccionada || SIN_SERVICIO;
+  const mostrarClausulas = Boolean(
+    empresaSeleccionada || representanteSeleccionado,
+  );
 
   return (
-    <>
-
-      <section
-        className={`contratoSeguro ${stylesContrato.contenedorInformacion} ${stylesContrato.desaparecerContenedor}`}
-      >
-                                                            <NotificacionCreacion
-        weaActivaCreacion={verificador}
-        estatusActivo={especialActivoA}
+    <section
+      className={`contratoSeguro ${stylesContrato.contenedorInformacion}`}
+    >
+      <NotificacionCreacion
+        weaActivaCreacion={enviando}
+        estatusActivo={enviando}
       />
 
-          {opcionSeguro === "Vida" && (
-        <form onSubmit={handleSubmit(onSubmit)}>
-          <section className={stylesContrato.contenedorTitulo}>
-            <h1
-              className={stylesContrato.tituloHeader}
-              style={{ marginTop: "0px" }}
+      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+        <section className={stylesContrato.contenedorTitulo}>
+          <h1
+            className={stylesContrato.tituloHeader}
+            style={{ marginTop: "0px" }}
+          >
+            {config.titulo}
+          </h1>
+        </section>
+
+        {/* ---------------------- Identificación de las partes --------------------- */}
+        <Clausula titulo="Identificación de las Partes">
+          <p className={stylesContrato.p}>
+            {config.prestadores}:
+            <select
+              className={stylesContrato.opciones}
+              {...register("tipo_empresa", {
+                required: "Seleccione el prestador del seguro",
+                onChange: (e) => {
+                  reset({ ...getValues(), firma_representante_legal: "" });
+                  cargarRepresentantes(e.target.value);
+                },
+              })}
             >
-              Contrato Para Seguros de Vida
-            </h1>
-          </section>
-
-          <section className={stylesContrato.sectionParteUno}>
-            <h1 className={stylesContrato.tituloHeader}>
-              Identificación de las Partes
-            </h1>
-
-            <p className={stylesContrato.p}>
-              Prestadores del Seguro de Vida:
-              <select
-                className={stylesContrato.opciones}
-                {...register("tipo_empresa", {
-                  required: {
-                    value: true,
-                  },
-                })}
-                value={servicioSeleccionado}
-                onChange={handleServiceChange}
-              >
-                <option>Seleccione</option>
-                {seguros.map((datosGet, index) => (
-                  <option
-                    key={datosGet.id_empresa || index}
-                    value={datosGet.razon_social}
-                  >
-                    {datosGet.razon_social}
+              <option value="">
+                {cargandoEmpresas ? "Cargando..." : "Seleccione"}
+              </option>
+              {seguros.map((s, i) => {
+                const textoEmpresa = obtenerNombreEmpresa(s);
+                return (
+                  <option key={s.id_empresa ?? s.id ?? i} value={textoEmpresa}>
+                    {textoEmpresa || `Aseguradora #${i + 1}`}
                   </option>
-                ))}
-              </select>
-            </p>
-            <p className={stylesContrato.p}>
-              Tipo de Seguro: { `${opcionSeguro.split(" ")[1]}`}
-            </p>
-            <p className={stylesContrato.p}>
-              Representante Legal:
-              <select
-                className={stylesContrato.opciones}
-                {...register("firma_representante_legal", {
-                  required: {
-                    value: true,
-                  },
-                })}
-                value={RepresentanteLegalSeleccionado}
-                onChange={manejadorDeRepresentante}
-              >
-                <option>Seleccione</option>
-                {representanteLegal.map((datosGet, index) => (
-                  <>
-                    <option
-                      key={datosGet.id_representante_legal || index}
-                      value={`${datosGet.nombre}`}
-                    >{`${datosGet.nombre}`}</option>
-                  </>
-                ))}
-              </select>
-            </p>
-            <p className={stylesContrato.p}>
-              Empresa que optará por el Seguro: Paquetes Turísticos
-            </p>
-          </section>
-          {RepresentanteLegalSeleccionado !== "Sin Firmar" && (
-            <>
-              <section>
-                <section className={stylesContrato.sectionParteUno}>
-<h1 className={stylesContrato.tituloHeader}>
-  Cláusula I: Cobertura del Seguro de Vida
-</h1>
+                );
+              })}
+            </select>
+          </p>
+          <ErrorCampo error={errors.tipo_empresa} />
 
-<p className={stylesContrato.p}>
-  El Prestador se compromete a proporcionar seguros de vida integrales
-  para los beneficiarios designados. La cobertura del seguro de vida incluye:
-</p>
-<ul>
-  <li>Beneficio por fallecimiento.</li>
-  <li>Beneficios adicionales por accidentes.</li>
-  <li>Beneficios por enfermedades graves.</li>
-</ul>
-                  <p className={stylesContrato.p}>
-                    Este contrato de seguros de vida se aplica a
-                    <span
-                      className={stylesContrato.p}
-                      style={{
-                        display: "inline-block",
-                        margin: "0 .5rem",
-                        ...(servicioSeleccionado === "Servicio No Seleccionado"
-                          ? {
-                              color: "red",
-                              background: "yellow",
-                              borderRadius: "10px",
-                              padding: "0  5px",
-                            }
-                          : {}),
-                      }}
-                    >
-                      {servicioSeleccionado}
-                    </span>
-                  </p>
-                </section>
-                <section className={stylesContrato.sectionParteUno}>
-  <h1 className={stylesContrato.tituloHeader}>
-    Cláusula II: Cobertura y Beneficios Esperados
-  </h1>
-  <ul>
-    <p className={stylesContrato.p}>
-      Los beneficios que se esperan del seguro de vida son:
-    </p>
-    <li>
-      Cobertura de Fallecimiento: El asegurador proporcionará una suma asegurada en caso de fallecimiento del asegurado, destinada a beneficiarios designados para ayudar a cubrir gastos y proporcionar apoyo financiero en momentos difíciles.
-    </li>
-    <li>
-      Beneficios Adicionales: Además de la cobertura básica, el contrato de seguro puede incluir beneficios adicionales como cobertura por fallecimiento accidental, enfermedades críticas o invalidez total y permanente, según los términos acordados.
-    </li>
-    <li>
-      Asistencia en Vida: El asegurador puede ofrecer servicios de asistencia en vida, como asesoramiento médico telefónico, programas de bienestar y descuentos en servicios de salud, para promover el bienestar general del asegurado.
-    </li>
-    <li>
-      Flexibilidad en Pago de Primas: El contrato puede permitir flexibilidad en el pago de primas, como opciones de pago mensual, trimestral o anual, para adaptarse a las necesidades financieras del asegurado.
-    </li>
-    <li>
-      Proceso de Reclamación: El asegurador se compromete a facilitar un proceso de reclamación ágil y eficiente para que los beneficiarios puedan recibir los beneficios en caso de fallecimiento del asegurado, con un servicio al cliente dedicado para atender cualquier pregunta o inquietud.
-    </li>
-    <li>
-      Protección y Seguridad Financiera: El seguro de vida proporciona una capa adicional de protección y seguridad financiera para el asegurado y sus seres queridos, asegurando que estén preparados financieramente para hacer frente a circunstancias adversas.
-    </li>
-  </ul>
-</section>
-                <section className={stylesContrato.sectionParteUno}>
-                  <h1 className={stylesContrato.tituloHeader}>
-                    Cláusula III: Capacidad Máxima de Personas en el Seguro
-                  </h1>
-                  <p className={stylesContrato.p}>
-                    Este seguro ofrece una cantidad máxima de personas a
-                    asegurar en este seguro es de:
-                    <input
-                      placeholder="Cantidad Maxima de Personas"
-                      className={stylesContrato.inputTexto}
-                      type="number"
-                      min="0"
-                      {...register("cantidad_persona", {
-                        required: {
-                          value: true,
-                          message: "Introduzca la Cantidad de Personas Para Este Servicio"
-                        },
-                      })}
-                    />
-                    .
-                  </p>
-                                                              {errors.cantidad_persona && (
-                    <p className={stylesContrato.errorInput}>{errors.cantidad_persona.message}</p>
-                  )}
-                </section>
-                <section className={stylesContrato.sectionParteUno}>
-                  <h1 className={stylesContrato.tituloHeader}>
-                    Cláusula IV: Obligaciones de las Partes
-                  </h1>
-                  <p className={stylesContrato.p}>
-                    Ambas partes se comprometen a cumplir con las obligaciones
-                    descritas en el presente contrato.
-                  </p>
-                </section>
-                <section className={stylesContrato.sectionParteUno}>
-                  <h1 className={stylesContrato.tituloHeader}>
-                    Cláusula V: Forma de Pago
-                  </h1>
+          <p className={stylesContrato.p}>
+            Tipo de Seguro: {config.etiquetaTipo}
+          </p>
 
-                  <p className={stylesContrato.p}>
-                    El Servicio acuerda realizar los pagos a través
-                    <select
-                      {...register("id_metodo_pago", {
-                        required: {
-                          value: true,
-                        },
-                      })}
-                      className={stylesContrato.opciones}
-                    >
-                      <option value={"Transferencia"}>Transferencia</option>
-                      <option value={"Divisas"}>Divisas</option>
-                    </select>
-                    con un costo de
-                    <input
-                      min="0"
-                      className={stylesContrato.inputTexto}
-                      type="number"
-                      placeholder="Costo del Servicio"
-                      {...register("costo", {
-                        required: {
-                          value: true,
-                           message: "Introduzca El Costo del Servicio"
-                        },
-                      })}
-                    />
-                    $.
-                  </p>
-                                      {errors.costo && (
-                    <p className={stylesContrato.errorInput}>{errors.costo.message}</p>
-                  )}
-                </section>
-                <section className={stylesContrato.sectionParteUno}>
-                  <h1 className={stylesContrato.tituloHeader}>
-                    Cláusula VI: Vigencia del Servicio
-                  </h1>
-                  <p className={stylesContrato.p}>
-                    Este Seguro tendrá una
-                    duración de vigencia desde el
- <input
-        className={stylesContrato.inputTexto}
-        id="fecha_inicio"
-        {...register("fecha_inicio", {
-          required: "Introduzca La Fecha de Inicio",
-          validate: {
-            fechaMenor: valor => {
-              const fechaInicio = new Date(valor);
-              const fechaFin = new Date(document.getElementById('fecha_fin').value);
-              return fechaInicio <= fechaFin || "La fecha de inicio no puede ser mayor que la fecha de fin";
-            }
-          }
-        })}
-        min={fechaActual}
-        type="date"
-      />
-      {" "}
-      hasta el
-      {" "}
-      <input
-      id="fecha_fin"
-        className={stylesContrato.inputTexto}
-        {...register("fecha_fin", {
-          required: "Introduzca La Fecha de Fin",
-          validate: {
-            fechaMayor: valor => {
-              const fechaFin = new Date(valor);
-              const fechaInicio = new Date(document.getElementById('fecha_inicio').value);
-              return fechaFin >= fechaInicio || "La fecha de fin no puede ser menor que la fecha de inicio";
-            }
-          }
-        })}
-         min={fechaActual}
-        type="date"
-      />
-                    .
-                  </p>
-                                                       {errors.fecha_inicio && (
-                    <p className={stylesContrato.errorInput}>{errors.fecha_inicio.message}</p>
-                  )}
-                    {errors.fecha_fin && (
-                    <p className={stylesContrato.errorInput}>{errors.fecha_fin.message}</p>
-                  )}
-                </section>
-                <section className={stylesContrato.sectionParteUno}>
-                  <h1 className={stylesContrato.tituloHeader}>
-                    Cláusula VII: Cláusula de Incumplimiento
-                  </h1>
-                  <p className={stylesContrato.p}>
-                    En caso de incumplimiento del contrato por parte del
-                    Prestador, se aplicarán las siguientes sanciones: Demandas
-                    por incumplimiento de las cláusulas anteriormente dichas.
-                  </p>
-                </section>
-                <section className={stylesContrato.sectionParteUno}>
-                  <h1
-                    className={stylesContrato.tituloHeader}
-                    style={{ marginBottom: "1rem" }}
-                  >
-                    Firmas:
-                  </h1>
-                </section>
-                <section
-                  className={stylesContrato.contenedorFirma}
-                  style={{ columnGap: "2rem", wordBreak: "break-all" }}
-                >
-                  <section className={stylesContrato.contenedorFirmaInterno}>
-      {representanteLegal.length > 0 && representanteLegal[0] && representanteLegal[0].firma_representante_legal ? (
-  <Image
-                  src={representanteLegal[0].firma_representante_legal  ? representanteLegal[0].firma_representante_legal  : ""}
-                  alt={representanteLegal[0].firma_representante_legal  ? representanteLegal[0].firma_representante_legal  : "Sin Imagen"}
-                  title={representanteLegal[0].firma_representante_legal  ? representanteLegal[0].firma_representante_legal : "Sin Imagen"}
-                  width={350}
-                  height={350}
-                  style={{
-                    borderRadius: "0.5rem",
-                    boxShadow:
-                      "#eeeeee17 0.5rem 0.5rem 1rem, #eeeeee17 -0.5em -0.5rem 1rem",
-                    marginBottom: "10px",
-                  }}
-                />
-                    ) :
-                      null}            
-
-                   
-
-                    <p
-                      className={stylesContrato.p}
-                      style={{ textAlign: "center", fontSize: "23px", wordBreak: "break-word" }}
-                    >
-                      Firma del Representante Legal
-                    </p>
-                  </section>
-                  <section className={stylesContrato.contenedorFirmaInterno}>
-                        {imagenAgregadaDos && (
-  <Image
-                  src={imagenAgregadaDos ? imagenAgregadaDos : ""}
-                  alt={nombreImagenDos ? nombreImagenDos : "Sin Imagen"}
-                  title={nombreImagenDos ? nombreImagenDos : "Sin Imagen"}
-                  width={350}
-                  height={350}
-                  style={{
-                    borderRadius: "0.5rem",
-                    boxShadow:
-                      "#eeeeee17 0.5rem 0.5rem 1rem, #eeeeee17 -0.5em -0.5rem 1rem",
-                    marginBottom: "10px",
-                  }}
-                />
-                    )}     
-                                   <section style={{ position: 'relative', display: 'inline-block' }}>
-  <input
-    accept=".png, .jpg, .jpeg"
-    className={stylesContrato.inputTexto}
-    style={{
-      position: 'absolute',
-      opacity: 0,
-      width: '100%',
-      height: '100%',
-      cursor: "pointer",
-      top: 0,
-      left: 0,
-      zIndex: -10
-    }}
-    onChange={(event) => obtenerImagen(event, 2)}
-    id="ImagenDos"
-    type="file"
-  />
-  <label
-    className={stylesContrato.boton}
-    style={{
-      width: "18rem",
-      boxShadow: "0px 0px 0.7rem 0 #eeeeee86",
-      display: "flex",
-      justifyContent: "center",
-      alignItems: "center",
-      textAlign: "center",
-      wordBreak: "break-word",
-      zIndex: 100,
-    }}
-    htmlFor="ImagenDos"
-  >
-    Firma de Paquetes Turísticos
-  </label>
-</section>
-
-                                
-                    <p
-                      className={stylesContrato.p}
-                      style={{ textAlign: "center", fontSize: "23px", wordBreak: "break-word"}}
-                    >
-                      Firma del Representante de Paquetes Turísticos
-                    </p>
-                  </section>
-                </section>
-              </section>
-              <section
-                className={stylesContrato.sectionParteUno}
-                style={{
-                  marginTop: "2rem",
-                  display: "grid",
-                  placeItems: "center",
-                }}
-              >
-                <section
-                  className={stylesContrato.contenedorFirma}
-                  style={{ columnGap: "2rem", wordBreak: "break-all" }}
-                >
-                  <section className={stylesContrato.contenedorFirmaInterno}>
-                    <button
-                      className={`${stylesContrato.boton} ${stylesContrato.botonHoverVerde}`}
-                      style={{ textAlign: "center", width: "14rem" }}
-                      type="submit"
-                    >
-                      Contratar Seguro
-                    </button>
-                  </section>
-                  <section className={stylesContrato.contenedorFirmaInterno}>
-                    <button
-                      className={`${stylesContrato.boton} ${stylesContrato.botonHoverRojo}`}
-                      style={{ textAlign: "center", width: "14rem" }}
-                      type="button"
-                      onClick={funcionReset}
-                    >
-                      Cancelar Contrato
-                    </button>
-                  </section>
-                </section>
-              </section>
-            </>
-          )}
-        </form>
-                    )}
-
-  {opcionSeguro === "Seguro Transporte" && (
-           <form onSubmit={handleSubmit(onSubmit)}>
-          <section className={stylesContrato.contenedorTitulo}>
-            <h1
-              className={stylesContrato.tituloHeader}
-              style={{ marginTop: "0px" }}
+          <p className={stylesContrato.p}>
+            Representante Legal:
+            <select
+              className={stylesContrato.opciones}
+              {...register("firma_representante_legal")}
             >
-              Contrato Para Seguros de Transportes
-            </h1>
-          </section>
-
-          <section className={stylesContrato.sectionParteUno}>
-            <h1 className={stylesContrato.tituloHeader}>
-              Identificación de las Partes
-            </h1>
-
-            <p className={stylesContrato.p}>
-              Prestadores del Seguro de Transporte:
-              <select
-                className={stylesContrato.opciones}
-                {...register("tipo_empresa", {
-                  required: {
-                    value: true,
-                  },
-                })}
-                value={servicioSeleccionado}
-                onChange={handleServiceChange}
-              >
-                <option>Seleccione</option>
-                {seguros.map((datosGet, index) => (
+              <option value="">Seleccione</option>
+              {representantes.map((r, i) => {
+                const textoRepresentante = obtenerNombreRepresentante(r);
+                return (
                   <option
-                    key={datosGet.id_empresa || index}
-                    value={datosGet.razon_social}
+                    key={r.id_representante_legal ?? r.id ?? i}
+                    value={textoRepresentante}
                   >
-                    {datosGet.razon_social}
+                    {textoRepresentante || `Representante #${i + 1}`}
                   </option>
-                ))}
-              </select>
+                );
+              })}
+            </select>
+          </p>
+          {empresaSeleccionada && representantes.length === 0 && (
+            <p className={stylesContrato.errorInput}>
+              No se encontraron representantes legales registrados para esta
+              empresa.
             </p>
-            <p className={stylesContrato.p}>
-              Tipo de Seguro: Transporte
-            </p>
-            <p className={stylesContrato.p}>
-              Representante Legal:
-              <select
-                className={stylesContrato.opciones}
-                {...register("firma_representante_legal", {
-                  required: {
-                    value: true,
-                  },
-                })}
-                value={RepresentanteLegalSeleccionado}
-                onChange={manejadorDeRepresentante}
-              >
-                <option>Seleccione</option>
-                {representanteLegal.map((datosGet, index) => (
-                  <>
-                    <option
-                      key={datosGet.id_representante_legal || index}
-                      value={`${datosGet.nombre}`}
-                    >{`${datosGet.nombre}`}</option>
-                  </>
-                ))}
-              </select>
-            </p>
-            <p className={stylesContrato.p}>
-              Empresa que optará por el Seguro: Paquetes Turísticos
-            </p>
-          </section>
-          {RepresentanteLegalSeleccionado !== "Sin Firmar" && (
-            <>
-              <section>
-                <section className={stylesContrato.sectionParteUno}>
-
-  <h1 className={stylesContrato.tituloHeader}>
-    Cláusula I: Cobertura y Compromisos del Seguro de Transporte
-  </h1>
-  <p className={stylesContrato.p}>
-    El asegurador se compromete a proporcionar seguros de transporte seguros y eficientes para los pasajeros. Los seguros de transporte incluyen:
-  </p>
-  <ul>
-    <li>Asistencia en caso de necesidades en los transportes</li>
-  </ul>
-
-
-                  <p className={stylesContrato.p}>
-                    Este contrato de seguros de transporte se aplica a
-                    <span
-                      className={stylesContrato.p}
-                      style={{
-                        display: "inline-block",
-                        margin: "0 .5rem",
-                        ...(servicioSeleccionado === "Servicio No Seleccionado"
-                          ? {
-                              color: "red",
-                              background: "yellow",
-                              borderRadius: "10px",
-                              padding: "0  5px",
-                            }
-                          : {}),
-                      }}
-                    >
-                    {servicioSeleccionado}
-                    </span>
-                  </p>
-                </section>
-                <section className={stylesContrato.sectionParteUno}>
-  <h1 className={stylesContrato.tituloHeader}>
-    Cláusula II: Alcance y Resultados Esperados
-  </h1>
-  <ul>
-    <p className={stylesContrato.p}>
-      Los resultados esperados del seguro de transporte son:
-    </p>
-    <li>
-      Atención a cualquier inconveniente con el tranporte transporte durante el viaje.
-    </li>
-  </ul>
-                </section>
-                <section className={stylesContrato.sectionParteUno}>
-                  <h1 className={stylesContrato.tituloHeader}>
-                    Cláusula III: Capacidad Máxima de Personas Aptas Para El Seguro
-                  </h1>
-                  <p className={stylesContrato.p}>
-                    Este Seguro ofrece una cantidad maxima de medios de transporte a asegurar de:
-                    <input
-                      placeholder="Cantidad Maxima de Personas"
-                      className={stylesContrato.inputTexto}
-                      type="number"
-                      min="0"
-                      {...register("cantidad_persona", {
-                        required: {
-                          value: true,
-                          message: "Introduzca la Cantidad de Personas Para Este Servicio"
-                        },
-                      })}
-                    />
-                    .
-                  </p>
-                                                              {errors.cantidad_persona && (
-                    <p className={stylesContrato.errorInput}>{errors.cantidad_persona.message}</p>
-                  )}
-                </section>
-                <section className={stylesContrato.sectionParteUno}>
-                  <h1 className={stylesContrato.tituloHeader}>
-                    Cláusula IV: Obligaciones de las Partes
-                  </h1>
-                  <p className={stylesContrato.p}>
-                    Ambas partes se comprometen a cumplir con las obligaciones
-                    descritas en el presente contrato.
-                  </p>
-                </section>
-                <section className={stylesContrato.sectionParteUno}>
-                  <h1 className={stylesContrato.tituloHeader}>
-                    Cláusula V: Forma de Pago
-                  </h1>
-
-                  <p className={stylesContrato.p}>
-                    El Seguro acuerda realizar los pagos a través
-                    <select
-                      {...register("id_metodo_pago", {
-                        required: {
-                          value: true,
-                        },
-                      })}
-                      className={stylesContrato.opciones}
-                    >
-                      <option value={"Transferencia"}>Transferencia</option>
-                      <option value={"Divisas"}>Divisas</option>
-                    </select>
-                    con un costo de
-                    <input
-                      min="0"
-                      className={stylesContrato.inputTexto}
-                      type="number"
-                      placeholder="Costo del Servicio"
-                      {...register("costo", {
-                        required: {
-                          value: true,
-                           message: "Introduzca El Costo del Servicio"
-                        },
-                      })}
-                    />
-                    $.
-                  </p>
-                                      {errors.costo && (
-                    <p className={stylesContrato.errorInput}>{errors.costo.message}</p>
-                  )}
-                </section>
-                <section className={stylesContrato.sectionParteUno}>
-                  <h1 className={stylesContrato.tituloHeader}>
-                    Cláusula VI: Vigencia del Seguro
-                  </h1>
-                  <p className={stylesContrato.p}>
-                    Este Seguro destinado a el Transporte tendrá una
-                    duración de vigencia desde el
- <input
-        className={stylesContrato.inputTexto}
-        id="fecha_inicio"
-        {...register("fecha_inicio", {
-          required: "Introduzca La Fecha de Inicio",
-          validate: {
-            fechaMenor: valor => {
-              const fechaInicio = new Date(valor);
-              const fechaFin = new Date(document.getElementById('fecha_fin').value);
-              return fechaInicio <= fechaFin || "La fecha de inicio no puede ser mayor que la fecha de fin";
-            }
-          }
-        })}
-        min={fechaActual}
-        type="date"
-      /> {" "}
-      hasta el
-      {" "}
-      <input
-      id="fecha_fin"
-        className={stylesContrato.inputTexto}
-        {...register("fecha_fin", {
-          required: "Introduzca La Fecha de Fin",
-          validate: {
-            fechaMayor: valor => {
-              const fechaFin = new Date(valor);
-              const fechaInicio = new Date(document.getElementById('fecha_inicio').value);
-              return fechaFin >= fechaInicio || "La fecha de fin no puede ser menor que la fecha de inicio";
-            }
-          }
-        })}
-         min={fechaActual}
-        type="date"
-      />
-                    .
-                  </p>
-                                                       {errors.fecha_inicio && (
-                    <p className={stylesContrato.errorInput}>{errors.fecha_inicio.message}</p>
-                  )}
-                    {errors.fecha_fin && (
-                    <p className={stylesContrato.errorInput}>{errors.fecha_fin.message}</p>
-                  )}
-                </section>
-                <section className={stylesContrato.sectionParteUno}>
-                  <h1 className={stylesContrato.tituloHeader}>
-                    Cláusula VII: Cláusulas de Incumplimiento
-                  </h1>
-                  <p className={stylesContrato.p}>
-                    En caso de incumplimiento del contrato por parte del
-                    Prestador, se aplicarán las siguientes sanciones: Demandas
-                    por incumplimiento de las cláusulas anteriormente dichas.
-                  </p>
-                </section>
-                <section className={stylesContrato.sectionParteUno}>
-                  <h1
-                    className={stylesContrato.tituloHeader}
-                    style={{ marginBottom: "1rem" }}
-                  >
-                    Firmas:
-                  </h1>
-                </section>
-                <section
-                  className={stylesContrato.contenedorFirma}
-                  style={{ columnGap: "2rem", wordBreak: "break-all" }}
-                >
-                  <section className={stylesContrato.contenedorFirmaInterno}>
-                  {representanteLegal.length > 0 && representanteLegal[0] && representanteLegal[0].firma_representante_legal ? (
-  <Image
-                  src={representanteLegal[0].firma_representante_legal  ? representanteLegal[0].firma_representante_legal  : ""}
-                  alt={representanteLegal[0].firma_representante_legal  ? representanteLegal[0].firma_representante_legal  : "Sin Imagen"}
-                  title={representanteLegal[0].firma_representante_legal  ? representanteLegal[0].firma_representante_legal : "Sin Imagen"}
-                  width={350}
-                  height={350}
-                  style={{
-                    borderRadius: "0.5rem",
-                    boxShadow:
-                      "#eeeeee17 0.5rem 0.5rem 1rem, #eeeeee17 -0.5em -0.5rem 1rem",
-                    marginBottom: "10px",
-                  }}
-                />
-                    ) :
-                      null}        
-
-
-
-
-                    <p
-                      className={stylesContrato.p}
-                      style={{ textAlign: "center", fontSize: "23px", wordBreak: "break-word" }}
-                    >
-                      Firma del Representante Legal
-                    </p>
-                  </section>
-                  <section className={stylesContrato.contenedorFirmaInterno}>
-                      {imagenAgregadaDos && (
-  <Image
-                  src={imagenAgregadaDos ? imagenAgregadaDos : ""}
-                  alt={nombreImagenDos ? nombreImagenDos : "Sin Imagen"}
-                  title={nombreImagenDos ? nombreImagenDos : "Sin Imagen"}
-                  width={350}
-                  height={350}
-                  style={{
-                    borderRadius: "0.5rem",
-                    boxShadow:
-                      "#eeeeee17 0.5rem 0.5rem 1rem, #eeeeee17 -0.5em -0.5rem 1rem",
-                    marginBottom: "10px",
-                  }}
-                />
-                    )}     
-                                   <section style={{ position: 'relative', display: 'inline-block' }}>
-  <input
-    accept=".png, .jpg, .jpeg"
-    className={stylesContrato.inputTexto}
-    style={{
-      position: 'absolute',
-      opacity: 0,
-      width: '100%',
-      height: '100%',
-      cursor: "pointer",
-      top: 0,
-      left: 0,
-      zIndex: -10
-    }}
-    onChange={(event) => obtenerImagen(event, 2)}
-    id="ImagenDos"
-    type="file"
-  />
-  <label
-    className={stylesContrato.boton}
-    style={{
-      width: "18rem",
-      boxShadow: "0px 0px 0.7rem 0 #eeeeee86",
-      display: "flex",
-      justifyContent: "center",
-      alignItems: "center",
-      textAlign: "center",
-      wordBreak: "break-word",
-      zIndex: 100,
-    }}
-    htmlFor="ImagenDos"
-  >
-    Firma de Paquetes Turísticos
-  </label>
-</section>
-
-                                
-                    <p
-                      className={stylesContrato.p}
-                      style={{ textAlign: "center", fontSize: "23px", wordBreak: "break-word"}}
-                    >
-                      Firma del Representante de Paquetes Turísticos
-                    </p>
-                  </section>
-                </section>
-              </section>
-              <section
-                className={stylesContrato.sectionParteUno}
-                style={{
-                  marginTop: "2rem",
-                  display: "grid",
-                  placeItems: "center",
-                }}
-              >
-                <section
-                  className={stylesContrato.contenedorFirma}
-                  style={{ columnGap: "2rem", wordBreak: "break-all" }}
-                >
-                  <section className={stylesContrato.contenedorFirmaInterno}>
-                    <button
-                      className={`${stylesContrato.boton} ${stylesContrato.botonHoverVerde}`}
-                      style={{ textAlign: "center", width: "14rem" }}
-                      type="submit"
-                    >
-                      Contratar Seguro
-                    </button>
-                  </section>
-                  <section className={stylesContrato.contenedorFirmaInterno}>
-                    <button
-                      className={`${stylesContrato.boton} ${stylesContrato.botonHoverRojo}`}
-                      style={{ textAlign: "center", width: "14rem" }}
-                      type="button"
-                      onClick={funcionReset}
-                    >
-                      Cancelar Contrato
-                    </button>
-                  </section>
-                </section>
-              </section>
-            </>
           )}
-        </form>
-     )}
-{opcionSeguro === "Mortuorio" && (
-           <form onSubmit={handleSubmit(onSubmit)}>
-          <section className={stylesContrato.contenedorTitulo}>
-            <h1
-              className={stylesContrato.tituloHeader}
-              style={{ marginTop: "0px" }}
+          <ErrorCampo error={errors.firma_representante_legal} />
+
+          <p className={stylesContrato.p}>
+            Empresa que optará por el Seguro: Paquetes Turísticos
+          </p>
+        </Clausula>
+
+        {mostrarClausulas && (
+          <>
+            {/* Cláusula I */}
+            <Clausula titulo={`Cláusula I: ${clausulaI.titulo}`}>
+              <p className={stylesContrato.p}>{clausulaI.intro}</p>
+              <ul>
+                {clausulaI.items.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+              <p className={stylesContrato.p}>
+                {config.aplicaA}
+                <span
+                  className={stylesContrato.p}
+                  style={{
+                    display: "inline-block",
+                    margin: "0 .5rem",
+                    ...(!empresaSeleccionada && {
+                      color: "red",
+                      background: "yellow",
+                      borderRadius: "10px",
+                      padding: "0 5px",
+                    }),
+                  }}
+                >
+                  {nombreEmpresa}
+                </span>
+              </p>
+            </Clausula>
+
+            {/* Cláusula II */}
+            <Clausula titulo={`Cláusula II: ${clausulaII.titulo}`}>
+              <p className={stylesContrato.p}>{clausulaII.intro}</p>
+              <ul>
+                {clausulaII.items.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </Clausula>
+
+            {/* Cláusula III */}
+            <Clausula titulo={`Cláusula III: ${clausulaIII.titulo}`}>
+              <p className={stylesContrato.p}>
+                {clausulaIII.texto}
+                <input
+                  placeholder="Cantidad Máxima de Personas"
+                  className={stylesContrato.inputTexto}
+                  type="number"
+                  min="1"
+                  {...register("cantidad_persona", {
+                    required:
+                      "Introduzca la cantidad de personas para este servicio",
+                    min: {
+                      value: 1,
+                      message: "La cantidad debe ser mayor a 0",
+                    },
+                  })}
+                />
+                .
+              </p>
+              <ErrorCampo error={errors.cantidad_persona} />
+            </Clausula>
+
+            {/* Cláusula IV */}
+            <Clausula titulo="Cláusula IV: Obligaciones de las Partes">
+              <p className={stylesContrato.p}>
+                Ambas partes se comprometen a cumplir con las obligaciones
+                descritas en el presente contrato.
+              </p>
+            </Clausula>
+
+            {/* Cláusula V */}
+            <Clausula titulo="Cláusula V: Forma de Pago">
+              <p className={stylesContrato.p}>
+                {config.sujetoPago} acuerda realizar los pagos a través
+                <select
+                  className={stylesContrato.opciones}
+                  {...register("id_metodo_pago", { required: true })}
+                >
+                  <option value="Transferencia">Transferencia</option>
+                  <option value="Divisas">Divisas</option>
+                </select>
+                con un costo de
+                <input
+                  min="0"
+                  step="0.01"
+                  className={stylesContrato.inputTexto}
+                  type="number"
+                  placeholder="Costo del Servicio"
+                  {...register("costo", {
+                    required: "Introduzca el costo del servicio",
+                    min: {
+                      value: 0,
+                      message: "El costo no puede ser negativo",
+                    },
+                  })}
+                />
+                $.
+              </p>
+              <ErrorCampo error={errors.costo} />
+            </Clausula>
+
+            {/* Cláusula VI */}
+            <Clausula titulo={`Cláusula VI: ${clausulaVI.titulo}`}>
+              <p className={stylesContrato.p}>
+                {clausulaVI.texto}{" "}
+                <input
+                  className={stylesContrato.inputTexto}
+                  type="date"
+                  min={fechaActual}
+                  {...register("fecha_inicio", {
+                    required: "Introduzca la fecha de inicio",
+                    deps: ["fecha_fin"],
+                    validate: (valor) => {
+                      const fin = getValues("fecha_fin");
+                      return (
+                        !fin ||
+                        valor <= fin ||
+                        "La fecha de inicio no puede ser mayor que la fecha de fin"
+                      );
+                    },
+                  })}
+                />{" "}
+                hasta el{" "}
+                <input
+                  className={stylesContrato.inputTexto}
+                  type="date"
+                  min={fechaInicio || fechaActual}
+                  {...register("fecha_fin", {
+                    required: "Introduzca la fecha de fin",
+                    validate: (valor) => {
+                      const inicio = getValues("fecha_inicio");
+                      return (
+                        !inicio ||
+                        valor >= inicio ||
+                        "La fecha de fin no puede ser menor que la fecha de inicio"
+                      );
+                    },
+                  })}
+                />
+                .
+              </p>
+              <ErrorCampo error={errors.fecha_inicio} />
+              <ErrorCampo error={errors.fecha_fin} />
+            </Clausula>
+
+            {/* Cláusula VII */}
+            <Clausula titulo={`Cláusula VII: ${config.tituloIncumplimiento}`}>
+              <p className={stylesContrato.p}>
+                En caso de incumplimiento del contrato por parte del Prestador,
+                se aplicarán las siguientes sanciones: Demandas por
+                incumplimiento de las cláusulas anteriormente dichas.
+              </p>
+            </Clausula>
+
+            {/* Firmas */}
+            <Clausula titulo="Firmas:" />
+
+            <section
+              className={stylesContrato.contenedorFirma}
+              style={{ columnGap: "2rem", wordBreak: "break-all" }}
             >
-              Contrato Para Seguros Mortuorios
-            </h1>
-          </section>
-
-          <section className={stylesContrato.sectionParteUno}>
-            <h1 className={stylesContrato.tituloHeader}>
-              Identificación de las Partes
-            </h1>
-
-            <p className={stylesContrato.p}>
-              Prestadores de los Seguros de Mortuorios:
-              <select
-                className={stylesContrato.opciones}
-                {...register("tipo_empresa", {
-                  required: {
-                    value: true,
-                  },
-                })}
-                value={servicioSeleccionado}
-                onChange={handleServiceChange}
-              >
-                <option>Seleccione</option>
-                {seguros.map((datosGet, index) => (
-                  <option
-                    key={datosGet.id_empresa || index}
-                    value={datosGet.razon_social}
-                  >
-                    {datosGet.razon_social}
-                  </option>
-                ))}
-              </select>
-            </p>
-            <p className={stylesContrato.p}>
-              Tipo de Seguro: { `${opcionSeguro}`}
-            </p>
-            <p className={stylesContrato.p}>
-              Representante Legal:
-              <select
-                className={stylesContrato.opciones}
-                {...register("firma_representante_legal", {
-                  required: {
-                    value: true,
-                  },
-                })}
-                value={RepresentanteLegalSeleccionado}
-                onChange={manejadorDeRepresentante}
-              >
-                <option>Seleccione</option>
-                {representanteLegal.map((datosGet, index) => (
-                  <>
-                    <option
-                      key={datosGet.id_representante_legal || index}
-                      value={`${datosGet.nombre}`}
-                    >{`${datosGet.nombre}`}</option>
-                  </>
-                ))}
-              </select>
-            </p>
-            <p className={stylesContrato.p}>
-              Empresa que optará por el Seguro: Paquetes Turísticos
-            </p>
-          </section>
-          {RepresentanteLegalSeleccionado !== "Sin Firmar" && (
-            <>
-              <section>
-                <section className={stylesContrato.sectionParteUno}>
-  <h1 className={stylesContrato.tituloHeader}>
-    Cláusula I: Cobertura y Compromisos del Seguro Mortuorio
-  </h1>
-  <p className={stylesContrato.p}>
-    El Asegurador se compromete a proporcionar servicios de alta calidad para los clientes en el marco del seguro mortuorio. Los servicios incluyen:
-  </p>
-  <ul>
-    <li>Suministro de ataúdes y urnas de calidad para eventos conmemorativos.</li>
-    <li>Mantenimiento de la limpieza y la higiene en todas las áreas destinadas a los servicios funerarios.</li>
-    <li>Atención al cliente profesional y cortés durante el proceso de organización y ejecución de los servicios funerarios.</li>
-    <li>Garantía de seguridad en todos los aspectos relacionados con la manipulación y el transporte de los restos mortales.</li>
-  </ul>
-                  <p className={stylesContrato.p}>
-                    Este contrato de seguros mortuorios se aplica a
-                    <span
-                      className={stylesContrato.p}
-                      style={{
-                        display: "inline-block",
-                        margin: "0 .5rem",
-                        ...(servicioSeleccionado === "Servicio No Seleccionado"
-                          ? {
-                              color: "red",
-                              background: "yellow",
-                              borderRadius: "10px",
-                              padding: "0  5px",
-                            }
-                          : {}),
-                      }}
-                    >
-                      {servicioSeleccionado}
-                    </span>
-                  </p>
-                </section>
-                <section className={stylesContrato.sectionParteUno}>
-<section className={stylesContrato.sectionParteDos}>
-  <h1 className={stylesContrato.tituloHeader}>
-    Cláusula II: Alcance y Resultados Esperados
-  </h1>
-  <ul>
-    <p className={stylesContrato.p}>
-      Los resultados que se esperan del seguro de atención funeraria son:
-    </p>
-    <li>
-      Calidad en la preparación: El seguro funerario se compromete a proporcionar una preparación de alta calidad para los restos mortales, asegurando el respeto y la dignidad en todo momento.
-    </li>
-    <li>
-      Variedad de opciones: El seguro funerario ofrecerá una amplia gama de opciones y paquetes para los servicios conmemorativos, permitiendo a los clientes personalizar y adaptar los arreglos según sus preferencias y necesidades.
-    </li>
-    <li>
-      Atención al cliente: El seguro funerario proporcionará un seguro al cliente compasivo y profesional, brindando apoyo emocional y ayudando a los clientes a navegar por el proceso de organización de los seguros funerarios.
-    </li>
-    <li>
-      Ambiente y cuidado: El seguro funerario mantendrá un ambiente tranquilo, sereno y respetuoso en todas las instalaciones, garantizando un entorno adecuado para que los familiares y amigos puedan despedirse y honrar a sus seres queridos.
-    </li>
-  </ul>
-</section>
-
-
-                </section>
-                <section className={stylesContrato.sectionParteUno}>
-                  <h1 className={stylesContrato.tituloHeader}>
-                    Cláusula III: Capacidad Máxima de Personas en el Servicio
-                  </h1>
-                  <p className={stylesContrato.p}>
-                    Este seguro abarca una cantidad máxima de personas a
-                    asegurar en los siniestros durante el paquete turistico de:
-                    <input
-                      placeholder="Cantidad Maxima de Personas"
-                      className={stylesContrato.inputTexto}
-                      type="number"
-                      min="0"
-                      {...register("cantidad_persona", {
-                        required: {
-                          value: true,
-                          message: "Introduzca la Cantidad de Personas Para Este Servicio"
-                        },
-                      })}
-                    />
-                    .
-                  </p>
-                                                              {errors.cantidad_persona && (
-                    <p className={stylesContrato.errorInput}>{errors.cantidad_persona.message}</p>
-                  )}
-                </section>
-                <section className={stylesContrato.sectionParteUno}>
-                  <h1 className={stylesContrato.tituloHeader}>
-                    Cláusula IV: Obligaciones de las Partes
-                  </h1>
-                  <p className={stylesContrato.p}>
-                    Ambas partes se comprometen a cumplir con las obligaciones
-                    descritas en el presente contrato.
-                  </p>
-                </section>
-                <section className={stylesContrato.sectionParteUno}>
-                  <h1 className={stylesContrato.tituloHeader}>
-                    Cláusula V: Forma de Pago
-                  </h1>
-
-                  <p className={stylesContrato.p}>
-                    El Servicio acuerda realizar los pagos a través
-                    <select
-                      {...register("id_metodo_pago", {
-                        required: {
-                          value: true,
-                        },
-                      })}
-                      className={stylesContrato.opciones}
-                    >
-                      <option value={"Transferencia"}>Transferencia</option>
-                      <option value={"Divisas"}>Divisas</option>
-                    </select>
-                    con un costo de
-                    <input
-                      min="0"
-                      className={stylesContrato.inputTexto}
-                      type="number"
-                      placeholder="Costo del Servicio"
-                      {...register("costo", {
-                        required: {
-                          value: true,
-                           message: "Introduzca El Costo del Servicio"
-                        },
-                      })}
-                    />
-                    $.
-                  </p>
-                                      {errors.costo && (
-                    <p className={stylesContrato.errorInput}>{errors.costo.message}</p>
-                  )}
-                </section>
-                <section className={stylesContrato.sectionParteUno}>
-                  <h1 className={stylesContrato.tituloHeader}>
-                    Cláusula VI: Vigencia del Servicio
-                  </h1>
-                  <p className={stylesContrato.p}>
-                    Este Servicio destinado a {opcionSeguro} tendrá una
-                    duración de vigencia desde el
- <input
-        className={stylesContrato.inputTexto}
-        id="fecha_inicio"
-        {...register("fecha_inicio", {
-          required: "Introduzca La Fecha de Inicio",
-          validate: {
-            fechaMenor: valor => {
-              const fechaInicio = new Date(valor);
-              const fechaFin = new Date(document.getElementById('fecha_fin').value);
-              return fechaInicio <= fechaFin || "La fecha de inicio no puede ser mayor que la fecha de fin";
-            }
-          }
-        })}
-        min={fechaActual}
-        type="date"
-      />
-      {" "}
-      hasta el
-      {" "}
-      <input
-      id="fecha_fin"
-        className={stylesContrato.inputTexto}
-        {...register("fecha_fin", {
-          required: "Introduzca La Fecha de Fin",
-          validate: {
-            fechaMayor: valor => {
-              const fechaFin = new Date(valor);
-              const fechaInicio = new Date(document.getElementById('fecha_inicio').value);
-              return fechaFin >= fechaInicio || "La fecha de fin no puede ser menor que la fecha de inicio";
-            }
-          }
-        })}
-         min={fechaActual}
-        type="date"
-      />
-                    .
-                  </p>
-                                                       {errors.fecha_inicio && (
-                    <p className={stylesContrato.errorInput}>{errors.fecha_inicio.message}</p>
-                  )}
-                    {errors.fecha_fin && (
-                    <p className={stylesContrato.errorInput}>{errors.fecha_fin.message}</p>
-                  )}
-                </section>
-                <section className={stylesContrato.sectionParteUno}>
-                  <h1 className={stylesContrato.tituloHeader}>
-                    Cláusula VII: Cláusulas de Incumplimiento
-                  </h1>
-                  <p className={stylesContrato.p}>
-                    En caso de incumplimiento del contrato por parte del
-                    Prestador, se aplicarán las siguientes sanciones: Demandas
-                    por incumplimiento de las cláusulas anteriormente dichas.
-                  </p>
-                </section>
-                <section className={stylesContrato.sectionParteUno}>
-                  <h1
-                    className={stylesContrato.tituloHeader}
-                    style={{ marginBottom: "1rem" }}
-                  >
-                    Firmas:
-                  </h1>
-                </section>
-                <section
-                  className={stylesContrato.contenedorFirma}
-                  style={{ columnGap: "2rem", wordBreak: "break-all" }}
-                >
-                  <section className={stylesContrato.contenedorFirmaInterno}>
-{representanteLegal.length > 0 && representanteLegal[0] && representanteLegal[0].firma_representante_legal ? (
-  <Image
-                  src={representanteLegal[0].firma_representante_legal  ? representanteLegal[0].firma_representante_legal  : ""}
-                  alt={representanteLegal[0].firma_representante_legal  ? representanteLegal[0].firma_representante_legal  : "Sin Imagen"}
-                  title={representanteLegal[0].firma_representante_legal  ? representanteLegal[0].firma_representante_legal : "Sin Imagen"}
-                  width={350}
-                  height={350}
-                  style={{
-                    borderRadius: "0.5rem",
-                    boxShadow:
-                      "#eeeeee17 0.5rem 0.5rem 1rem, #eeeeee17 -0.5em -0.5rem 1rem",
-                    marginBottom: "10px",
-                  }}
-                />
-                    ) :
-                      null}       
-
-
-
-
-                    <p
-                      className={stylesContrato.p}
-                      style={{ textAlign: "center", fontSize: "23px", wordBreak: "break-word" }}
-                    >
-                      Firma del Representante Legal
-                    </p>
-                  </section>
-                  <section className={stylesContrato.contenedorFirmaInterno}>
-                  {imagenAgregadaDos && (
-  <Image
-                  src={imagenAgregadaDos ? imagenAgregadaDos : ""}
-                  alt={nombreImagenDos ? nombreImagenDos : "Sin Imagen"}
-                  title={nombreImagenDos ? nombreImagenDos : "Sin Imagen"}
-                  width={350}
-                  height={350}
-                  style={{
-                    borderRadius: "0.5rem",
-                    boxShadow:
-                      "#eeeeee17 0.5rem 0.5rem 1rem, #eeeeee17 -0.5em -0.5rem 1rem",
-                    marginBottom: "10px",
-                  }}
-                />
-                    )}     
-                                   <section style={{ position: 'relative', display: 'inline-block' }}>
-  <input
-    accept=".png, .jpg, .jpeg"
-    className={stylesContrato.inputTexto}
-    style={{
-      position: 'absolute',
-      opacity: 0,
-      width: '100%',
-      height: '100%',
-      cursor: "pointer",
-      top: 0,
-      left: 0,
-      zIndex: -10
-    }}
-    onChange={(event) => obtenerImagen(event, 2)}
-    id="ImagenDos"
-    type="file"
-  />
-  <label
-    className={stylesContrato.boton}
-    style={{
-      width: "18rem",
-      boxShadow: "0px 0px 0.7rem 0 #eeeeee86",
-      display: "flex",
-      justifyContent: "center",
-      alignItems: "center",
-      textAlign: "center",
-      wordBreak: "break-word",
-      zIndex: 100,
-    }}
-    htmlFor="ImagenDos"
-  >
-    Firma de Paquetes Turísticos
-  </label>
-</section>
-
-                                
-                    <p
-                      className={stylesContrato.p}
-                      style={{ textAlign: "center", fontSize: "23px", wordBreak: "break-word"}}
-                    >
-                      Firma del Representante de Paquetes Turísticos
-                    </p>
-                  </section>
-                </section>
+              <section className={stylesContrato.contenedorFirmaInterno}>
+                {representanteActual?.firma_representante_legal && (
+                  <Image
+                    src={representanteActual.firma_representante_legal}
+                    alt={`Firma de ${obtenerNombreRepresentante(representanteActual)}`}
+                    title={obtenerNombreRepresentante(representanteActual)}
+                    width={350}
+                    height={350}
+                    unoptimized
+                    style={estiloFirma}
+                  />
+                )}
+                <p className={stylesContrato.p} style={estiloTextoFirma}>
+                  Firma del Representante Legal
+                </p>
               </section>
+
+              <section className={stylesContrato.contenedorFirmaInterno}>
+                {firmaPreview && (
+                  <Image
+                    src={firmaPreview}
+                    alt={firmaArchivo?.name ?? "Firma de Paquetes Turísticos"}
+                    title={firmaArchivo?.name ?? "Firma de Paquetes Turísticos"}
+                    width={350}
+                    height={350}
+                    unoptimized
+                    style={estiloFirma}
+                  />
+                )}
+
+                <input
+                  id="firmaPaquetesTuristicos"
+                  type="file"
+                  accept=".png, .jpg, .jpeg"
+                  onChange={manejarArchivoFirma}
+                  style={{ display: "none" }}
+                />
+                <label
+                  className={stylesContrato.boton}
+                  htmlFor="firmaPaquetesTuristicos"
+                  style={{
+                    width: "18rem",
+                    boxShadow: "0px 0px 0.7rem 0 #eeeeee86",
+                    display: "flex",
+                    justifyContent: "center",
+                    alignItems: "center",
+                    textAlign: "center",
+                    wordBreak: "break-word",
+                    cursor: "pointer",
+                  }}
+                >
+                  {firmaArchivo
+                    ? "Cambiar firma"
+                    : "Firma de Paquetes Turísticos"}
+                </label>
+                {errorFirma && (
+                  <p className={stylesContrato.errorInput}>{errorFirma}</p>
+                )}
+
+                <p className={stylesContrato.p} style={estiloTextoFirma}>
+                  Firma del Representante de Paquetes Turísticos
+                </p>
+              </section>
+            </section>
+
+            {/* Acciones */}
+            <section
+              className={stylesContrato.sectionParteUno}
+              style={{
+                marginTop: "2rem",
+                display: "grid",
+                placeItems: "center",
+              }}
+            >
+              {errorEnvio && (
+                <p className={stylesContrato.errorInput}>{errorEnvio}</p>
+              )}
               <section
-                className={stylesContrato.sectionParteUno}
-                style={{
-                  marginTop: "2rem",
-                  display: "grid",
-                  placeItems: "center",
-                }}
+                className={stylesContrato.contenedorFirma}
+                style={{ columnGap: "2rem", wordBreak: "break-all" }}
               >
-                <section
-                  className={stylesContrato.contenedorFirma}
-                  style={{ columnGap: "2rem", wordBreak: "break-all" }}
-                >
-                  <section className={stylesContrato.contenedorFirmaInterno}>
-                    <button
-                      className={`${stylesContrato.boton} ${stylesContrato.botonHoverVerde}`}
-                      style={{ textAlign: "center", width: "14rem" }}
-                      type="submit"
-                    >
-                      Contratar Seguro
-                    </button>
-                  </section>
-                  <section className={stylesContrato.contenedorFirmaInterno}>
-                    <button
-                      className={`${stylesContrato.boton} ${stylesContrato.botonHoverRojo}`}
-                      style={{ textAlign: "center", width: "14rem" }}
-                      type="button"
-                      onClick={funcionReset}
-                    >
-                      Cancelar Contrato
-                    </button>
-                  </section>
+                <section className={stylesContrato.contenedorFirmaInterno}>
+                  <button
+                    className={`${stylesContrato.boton} ${stylesContrato.botonHoverVerde}`}
+                    style={{ textAlign: "center", width: "14rem" }}
+                    type="submit"
+                    disabled={enviando}
+                  >
+                    {enviando ? "Contratando..." : "Contratar Seguro"}
+                  </button>
+                </section>
+                <section className={stylesContrato.contenedorFirmaInterno}>
+                  <button
+                    className={`${stylesContrato.boton} ${stylesContrato.botonHoverRojo}`}
+                    style={{ textAlign: "center", width: "14rem" }}
+                    type="button"
+                    onClick={cancelar}
+                    disabled={enviando}
+                  >
+                    Cancelar Contrato
+                  </button>
                 </section>
               </section>
-            </>
-          )}
-        </form>
-     )}
-      </section>
-
-    </>
+            </section>
+          </>
+        )}
+      </form>
+    </section>
   );
 };
 
