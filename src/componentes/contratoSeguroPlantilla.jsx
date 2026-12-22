@@ -149,6 +149,7 @@ const ui = {
     fontSize: "0.95rem",
     fontWeight: 600,
     color: "#e2e8f0",
+    justifyContent: "center",
   },
   actions: {
     maxWidth: "920px",
