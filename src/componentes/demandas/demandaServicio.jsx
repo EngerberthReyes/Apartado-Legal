@@ -115,23 +115,216 @@ const fechaLocalHoy = () => {
   return `${d.getFullYear()}-${mes}-${dia}`;
 };
 
-const estiloFirma = {
-  borderRadius: "0.5rem",
-  boxShadow: "#eeeeee17 0.5rem 0.5rem 1rem, #eeeeee17 -0.5em -0.5rem 1rem",
-  marginBottom: "10px",
-  maxWidth: "100%",
-  height: "auto",
-};
-
-const estiloTextoFirma = {
-  textAlign: "center",
-  fontSize: "1.1rem",
-  overflowWrap: "anywhere",
-};
-
-const estiloInputNegro = {
-  backgroundColor: "#000000",
-  color: "#ffffff",
+const ui = {
+  shell: {
+    maxWidth: "940px",
+    margin: "1.5rem auto",
+    padding: "1.5rem",
+    borderRadius: "18px",
+    backgroundColor: "#0c1220",
+    color: "#f1f5f9",
+    border: "1px solid #1e293b",
+    boxShadow: "0 20px 50px rgba(0, 0, 0, 0.45)",
+    fontFamily: "inherit",
+    boxSizing: "border-box",
+  },
+  form: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "1.25rem",
+    width: "100%",
+    minWidth: 0,
+  },
+  hero: {
+    padding: "1.5rem",
+    borderRadius: "14px",
+    background: "linear-gradient(135deg, #172554 0%, #0f172a 100%)",
+    border: "1px solid #2563eb55",
+  },
+  badge: {
+    display: "inline-block",
+    padding: "0.25rem 0.75rem",
+    borderRadius: "999px",
+    fontSize: "0.75rem",
+    fontWeight: 700,
+    letterSpacing: "0.05em",
+    textTransform: "uppercase",
+    backgroundColor: "#2563eb33",
+    color: "#93c5fd",
+    border: "1px solid #3b82f666",
+    marginBottom: "0.6rem",
+  },
+  title: {
+    margin: 0,
+    fontSize: "1.55rem",
+    fontWeight: 700,
+    color: "#ffffff",
+  },
+  subtitle: {
+    margin: "0.45rem 0 0",
+    fontSize: "0.92rem",
+    color: "#cbd5e1",
+  },
+  card: {
+    padding: "1.35rem 1.5rem",
+    borderRadius: "14px",
+    backgroundColor: "#111827",
+    border: "1px solid #1f2937",
+    display: "flex",
+    flexDirection: "column",
+    gap: "0.85rem",
+    boxSizing: "border-box",
+    minWidth: 0,
+    maxWidth: "100%",
+    overflowWrap: "anywhere",
+  },
+  cardTitle: {
+    margin: 0,
+    fontSize: "1.08rem",
+    fontWeight: 600,
+    color: "#f8fafc",
+    paddingBottom: "0.6rem",
+    borderBottom: "1px solid #1f2937",
+  },
+  row: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: "0.65rem",
+    margin: 0,
+    lineHeight: 1.6,
+    color: "#e2e8f0",
+  },
+  input: {
+    backgroundColor: "#060913",
+    color: "#ffffff",
+    border: "1px solid #334155",
+    borderRadius: "8px",
+    padding: "0.5rem 0.75rem",
+    fontSize: "0.95rem",
+    minWidth: "11rem",
+    outline: "none",
+  },
+  list: {
+    margin: 0,
+    paddingLeft: "1.35rem",
+    display: "flex",
+    flexDirection: "column",
+    gap: "0.45rem",
+    color: "#cbd5e1",
+    lineHeight: 1.55,
+    overflowWrap: "anywhere",
+  },
+  pendingTag: {
+    backgroundColor: "#f59e0b22",
+    color: "#fcd34d",
+    border: "1px solid #f59e0b66",
+    borderRadius: "6px",
+    padding: "0.1rem 0.55rem",
+    fontWeight: 600,
+  },
+  activeTag: {
+    color: "#ffffff",
+    fontWeight: 700,
+  },
+  signaturesGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+    gap: "1.2rem",
+  },
+  sigCard: {
+    padding: "1.2rem",
+    borderRadius: "12px",
+    backgroundColor: "#0b1120",
+    border: "1px solid #1e293b",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "0.85rem",
+    minWidth: 0,
+  },
+  sigBox: {
+    width: "100%",
+    minHeight: "135px",
+    borderRadius: "10px",
+    backgroundColor: "#ffffff",
+    padding: "0.6rem",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    boxSizing: "border-box",
+  },
+  sigPlaceholder: {
+    color: "#64748b",
+    fontSize: "0.88rem",
+    textAlign: "center",
+  },
+  sigLabel: {
+    margin: 0,
+    fontSize: "0.95rem",
+    fontWeight: 600,
+    textAlign: "center",
+    color: "#e2e8f0",
+    overflowWrap: "anywhere",
+  },
+  uploadBtn: {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: "0.55rem 1rem",
+    borderRadius: "8px",
+    backgroundColor: "#1d4ed8",
+    color: "#ffffff",
+    fontSize: "0.9rem",
+    fontWeight: 600,
+    cursor: "pointer",
+    border: "none",
+    maxWidth: "100%",
+    textAlign: "center",
+  },
+  actions: {
+    display: "flex",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: "0.9rem",
+    marginTop: "0.25rem",
+  },
+  btnCancel: {
+    padding: "0.7rem 1.35rem",
+    borderRadius: "10px",
+    backgroundColor: "#1e293b",
+    color: "#f8fafc",
+    border: "1px solid #475569",
+    fontWeight: 600,
+    cursor: "pointer",
+    minWidth: "13rem",
+  },
+  btnSubmit: {
+    padding: "0.7rem 1.5rem",
+    borderRadius: "10px",
+    backgroundColor: "#16a34a",
+    color: "#ffffff",
+    border: "none",
+    fontWeight: 700,
+    cursor: "pointer",
+    minWidth: "13rem",
+  },
+  error: {
+    margin: 0,
+    fontSize: "0.86rem",
+    color: "#fca5a5",
+  },
+  errorBanner: {
+    margin: 0,
+    padding: "0.8rem 1rem",
+    borderRadius: "10px",
+    backgroundColor: "#ef444422",
+    border: "1px solid #ef444466",
+    color: "#fecaca",
+    fontSize: "0.9rem",
+    textAlign: "center",
+  },
 };
 
 /* -------------------------------------------------------------------------- */
@@ -140,15 +333,9 @@ const estiloInputNegro = {
 const Clausula = ({ titulo, children, style }) => (
   <section
     className={stylesContrato.sectionParteUno}
-    style={{
-      boxSizing: "border-box",
-      minWidth: 0,
-      maxWidth: "100%",
-      overflowWrap: "anywhere",
-      ...style,
-    }}
+    style={{ ...ui.card, ...style }}
   >
-    <h2 className={stylesContrato.tituloHeader} style={{ marginBottom: "0" }}>
+    <h2 className={stylesContrato.tituloHeader} style={ui.cardTitle}>
       {titulo}
     </h2>
     {children}
@@ -156,7 +343,11 @@ const Clausula = ({ titulo, children, style }) => (
 );
 
 const ErrorCampo = ({ error }) =>
-  error ? <p className={stylesContrato.errorInput}>{error.message}</p> : null;
+  error ? (
+    <p className={stylesContrato.errorInput} style={ui.error}>
+      {error.message}
+    </p>
+  ) : null;
 
 /* -------------------------------------------------------------------------- */
 /*  Componente principal                                                      */
@@ -195,6 +386,10 @@ const DemandaServicio = ({
   const empresaSeleccionada = watch("tipo_empresa");
   const representanteSeleccionado = watch("firma_representante_legal");
   const fechaInicio = watch("fecha_inicio");
+
+  const empresaEncontrada = servicios.find(
+    (s) => s.razon_social === empresaSeleccionada,
+  );
 
   const representanteActual = representantes.find(
     (r) => r.nombre === representanteSeleccionado,
@@ -261,7 +456,7 @@ const DemandaServicio = ({
     }
   };
 
-  const manejarArchivoFirma = (event) => {
+  const manejarArchivoFirma = async (event) => {
     const archivo = event.target.files?.[0];
     if (!archivo) return;
 
@@ -273,8 +468,21 @@ const DemandaServicio = ({
       setErrorFirma("La firma no puede pesar más de 5 MB.");
       return;
     }
-    setErrorFirma("");
-    setFirmaArchivo(archivo);
+
+    try {
+      const buffer = await archivo.arrayBuffer();
+      const archivoEnMemoria = new File([buffer], archivo.name, {
+        type: archivo.type,
+        lastModified: Date.now(),
+      });
+      setErrorFirma("");
+      setFirmaArchivo(archivoEnMemoria);
+    } catch (error) {
+      console.error("Error al leer el archivo en memoria:", error);
+      setErrorFirma(
+        "No se pudo leer el archivo seleccionado. Inténtelo de nuevo.",
+      );
+    }
   };
 
   const cerrarFormulario = () => {
@@ -301,6 +509,12 @@ const DemandaServicio = ({
   };
 
   const onSubmit = async (datos) => {
+    if (!empresaEncontrada) {
+      setErrorEnvio(
+        "Solo puede demandar a una empresa registrada que cuente con contrato.",
+      );
+      return;
+    }
     if (representantes.length === 0) {
       setErrorEnvio("La empresa seleccionada no tiene representantes legales.");
       return;
@@ -317,13 +531,23 @@ const DemandaServicio = ({
       const formularioImagen = new FormData();
       formularioImagen.append("file", firmaArchivo);
 
-      await axios.post("/API/ctss_contratos_imagenes", formularioImagen, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
+      const { data: dataImagen } = await axios.post(
+        "/API/ctss_contratos_imagenes",
+        formularioImagen,
+      );
+
+      const fechaIncidenteFinal =
+        datos.fecha_incidente || datos.fecha_inicio || fechaLocalHoy();
 
       await axios.post("/API/ctss_demandas", {
         ...datos,
-        firma_paquete_turistico: `/${firmaArchivo.name}`,
+        id_empresa: empresaEncontrada.id_empresa,
+        fecha_incidente: fechaIncidenteFinal,
+        fecha_emision: datos.fecha_emision || fechaLocalHoy(),
+        descripcion_incidente:
+          datos.descripcion_incidente ||
+          `Demanda por ${opcionServicio} contra ${empresaSeleccionada}`,
+        firma_paquete_turistico: dataImagen?.url ?? `/${firmaArchivo.name}`,
         tipo_contrato: opcionServicio,
       });
 
@@ -335,9 +559,12 @@ const DemandaServicio = ({
         loadingData(true);
       }
     } catch (error) {
-      console.error(error);
+      console.error("Error al registrar demanda:", error);
       setErrorEnvio(
-        "No se pudo registrar la demanda. Revise los datos e inténtelo de nuevo.",
+        error?.response?.data?.error ||
+          error?.response?.data?.message ||
+          error?.message ||
+          "No se pudo registrar la demanda. Revise los datos e inténtelo de nuevo.",
       );
     } finally {
       setEnviando(false);
@@ -352,48 +579,31 @@ const DemandaServicio = ({
   return (
     <section
       className={`contratoServicio ${stylesContrato.contenedorInformacion}`}
-      style={{
-        boxSizing: "border-box",
-        minWidth: 0,
-        maxWidth: "100%",
-        overflowWrap: "anywhere",
-      }}
+      style={ui.shell}
     >
       <NotificacionCreacion
         weaActivaCreacion={enviando}
         estatusActivo={enviando}
       />
 
-      <form
-        onSubmit={handleSubmit(onSubmit)}
-        noValidate
-        style={{
-          boxSizing: "border-box",
-          display: "flex",
-          flexDirection: "column",
-          gap: "1rem",
-          width: "100%",
-          maxWidth: "100%",
-          minWidth: 0,
-        }}
-      >
-        <section className={stylesContrato.contenedorTitulo}>
-          <h1
-            className={stylesContrato.tituloHeader}
-            style={{ marginTop: "0px" }}
-          >
+      <form onSubmit={handleSubmit(onSubmit)} noValidate style={ui.form}>
+        <header className={stylesContrato.contenedorTitulo} style={ui.hero}>
+          <span style={ui.badge}>{opcionServicio}</span>
+          <h1 className={stylesContrato.tituloHeader} style={ui.title}>
             {config.titulo}
           </h1>
-        </section>
+          <p className={stylesContrato.p} style={ui.subtitle}>
+            Seleccione el prestador y el representante legal para desplegar las
+            cláusulas de la demanda.
+          </p>
+        </header>
 
-        <Clausula
-          titulo="Identificación de las Partes"
-          style={{ marginTop: "0" }}
-        >
-          <p className={stylesContrato.p}>
-            {config.prestadores}:
+        <Clausula titulo="Identificación de las Partes">
+          <p className={stylesContrato.p} style={ui.row}>
+            <span>{config.prestadores}:</span>
             <select
               className={stylesContrato.opciones}
+              style={ui.input}
               {...register("tipo_empresa", {
                 required: "Seleccione el prestador del servicio",
                 onChange: (e) => {
@@ -412,12 +622,25 @@ const DemandaServicio = ({
           </p>
           <ErrorCampo error={errors.tipo_empresa} />
 
-          <p className={stylesContrato.p}>Tipo de Servicio: {opcionServicio}</p>
+          {empresaSeleccionada && !empresaEncontrada && (
+            <ErrorCampo
+              error={{
+                message:
+                  "La empresa seleccionada no está registrada en el sistema.",
+              }}
+            />
+          )}
 
-          <p className={stylesContrato.p}>
-            Representante Legal:
+          <p className={stylesContrato.p} style={ui.row}>
+            <span>Tipo de Servicio:</span>
+            <strong>{opcionServicio}</strong>
+          </p>
+
+          <p className={stylesContrato.p} style={ui.row}>
+            <span>Representante Legal:</span>
             <select
               className={stylesContrato.opciones}
+              style={ui.input}
               {...register("firma_representante_legal", {
                 required: "Seleccione el representante legal",
               })}
@@ -432,37 +655,27 @@ const DemandaServicio = ({
           </p>
           <ErrorCampo error={errors.firma_representante_legal} />
 
-          <p className={stylesContrato.p}>
-            Parte Demandante: Paquetes Turísticos
+          <p className={stylesContrato.p} style={ui.row}>
+            <span>Parte Demandante:</span>
+            <strong>Paquetes Turísticos</strong>
           </p>
         </Clausula>
 
         {representanteSeleccionado && (
           <>
             <Clausula titulo="Cláusula I: Hechos y Motivos de la Demanda">
-              <p className={stylesContrato.p}>{clausulaI.intro}</p>
-              <ul
-                style={{
-                  margin: "0",
-                  overflowWrap: "anywhere",
-                  paddingLeft: "1.25rem",
-                }}
-              >
+              <p className={stylesContrato.p} style={{ margin: 0 }}>
+                {clausulaI.intro}
+              </p>
+              <ul style={ui.list}>
                 {clausulaI.items.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
               </ul>
-              <p className={stylesContrato.p}>
-                {config.aplicaA}{" "}
+              <p className={stylesContrato.p} style={ui.row}>
+                <span>{config.aplicaA}</span>
                 <span
-                  style={{
-                    ...(!empresaSeleccionada && {
-                      color: "red",
-                      background: "yellow",
-                      borderRadius: "10px",
-                      padding: "0 5px",
-                    }),
-                  }}
+                  style={empresaSeleccionada ? ui.activeTag : ui.pendingTag}
                 >
                   {nombreEmpresa}
                 </span>
@@ -470,14 +683,10 @@ const DemandaServicio = ({
             </Clausula>
 
             <Clausula titulo="Cláusula II: Alcance y Pretensiones Esperadas">
-              <p className={stylesContrato.p}>{clausulaII.intro}</p>
-              <ul
-                style={{
-                  margin: "0",
-                  overflowWrap: "anywhere",
-                  paddingLeft: "1.25rem",
-                }}
-              >
+              <p className={stylesContrato.p} style={{ margin: 0 }}>
+                {clausulaII.intro}
+              </p>
+              <ul style={ui.list}>
                 {clausulaII.items.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
@@ -485,12 +694,13 @@ const DemandaServicio = ({
             </Clausula>
 
             <Clausula titulo="Cláusula III: Capacidad Máxima de Personas en el Servicio">
-              <p className={stylesContrato.p}>
-                {config.clausulaIII}{" "}
+              <p className={stylesContrato.p} style={ui.row}>
+                <span>{config.clausulaIII}</span>
                 <input
-                  placeholder="Cantidad Máxima de Personas"
+                  placeholder="Ej. 25"
+                  aria-label="Cantidad Máxima de Personas"
                   className={stylesContrato.inputTexto}
-                  style={estiloInputNegro}
+                  style={{ ...ui.input, minWidth: "8rem" }}
                   type="number"
                   min="1"
                   step="1"
@@ -506,13 +716,13 @@ const DemandaServicio = ({
                     },
                   })}
                 />
-                .
+                <span>personas.</span>
               </p>
               <ErrorCampo error={errors.cantidad_persona} />
             </Clausula>
 
             <Clausula titulo="Cláusula IV: Obligaciones de las Partes">
-              <p className={stylesContrato.p}>
+              <p className={stylesContrato.p} style={{ margin: 0 }}>
                 Ambas partes deben responder conforme a las obligaciones
                 descritas en el acuerdo objeto de esta demanda.
               </p>
@@ -523,29 +733,30 @@ const DemandaServicio = ({
                 style={{
                   display: "flex",
                   flexDirection: "column",
-                  gap: "1rem",
+                  gap: "0.85rem",
                 }}
               >
-                <section className={stylesContrato.p}>
-                  <span>El Servicio contempla pagos registrados mediante </span>
+                <section className={stylesContrato.p} style={ui.row}>
+                  <span>El Servicio contempla pagos registrados mediante:</span>
                   <select
                     className={stylesContrato.opciones}
+                    style={ui.input}
                     {...register("id_metodo_pago", { required: true })}
                   >
                     <option value="Transferencia">Transferencia</option>
-                    <option value="sectionisas">sectionisas</option>
+                    <option value="Divisa">Divisa</option>
                   </select>
                 </section>
 
-                <section className={stylesContrato.p}>
-                  <span>por un monto de </span>
+                <section className={stylesContrato.p} style={ui.row}>
+                  <span>Por un monto de:</span>
                   <input
                     min="0"
                     step="0.01"
                     className={stylesContrato.inputTexto}
-                    style={estiloInputNegro}
+                    style={{ ...ui.input, minWidth: "9rem" }}
                     type="number"
-                    placeholder="Monto Reclamado"
+                    placeholder="0.00"
                     {...register("costo", {
                       required: "Introduzca el monto del servicio",
                       min: {
@@ -553,8 +764,8 @@ const DemandaServicio = ({
                         message: "El monto no puede ser negativo",
                       },
                     })}
-                  />{" "}
-                  <span>$</span>
+                  />
+                  <strong>$</strong>
                   <ErrorCampo error={errors.costo} />
                 </section>
               </section>
@@ -565,231 +776,176 @@ const DemandaServicio = ({
                 style={{
                   display: "flex",
                   flexDirection: "column",
-                  gap: "1rem",
+                  gap: "0.85rem",
                 }}
               >
-                <section className={stylesContrato.p}>
-                  <section
-                    style={{
-                      display: "flex",
-                      gap: "1rem",
-                      alignItems: "center",
-                    }}
-                  >
-                    <span>
-                      Este reclamo sobre {opcionServicio} corresponde al período
-                      desde el{" "}
-                    </span>
-                    <span
-                      style={{
-                        display: "inline-flex",
-                        flexDirection: "column",
-                        alignItems: "flex-start",
-                        verticalAlign: "top",
-                      }}
-                    >
-                      <input
-                        className={stylesContrato.inputTexto}
-                        style={estiloInputNegro}
-                        type="date"
-                        min={fechaActual}
-                        {...register("fecha_inicio", {
-                          required: "Introduzca la fecha de inicio",
-                          deps: ["fecha_fin"],
-                          validate: (valor) => {
-                            const fin = getValues("fecha_fin");
-                            return (
-                              !fin ||
-                              valor <= fin ||
-                              "La fecha de inicio no puede ser mayor que la fecha de fin"
-                            );
-                          },
-                        })}
-                      />
-                      <ErrorCampo error={errors.fecha_inicio} />
-                    </span>
-                  </section>
+                <section className={stylesContrato.p} style={ui.row}>
+                  <span>
+                    Este reclamo sobre <strong>{opcionServicio}</strong>{" "}
+                    corresponde al período desde el:
+                  </span>
+                  <input
+                    className={stylesContrato.inputTexto}
+                    style={ui.input}
+                    type="date"
+                    min={fechaActual}
+                    {...register("fecha_inicio", {
+                      required: "Introduzca la fecha de inicio",
+                      deps: ["fecha_fin"],
+                      validate: (valor) => {
+                        const fin = getValues("fecha_fin");
+                        return (
+                          !fin ||
+                          valor <= fin ||
+                          "La fecha de inicio no puede ser mayor que la fecha de fin"
+                        );
+                      },
+                    })}
+                  />
+                  <ErrorCampo error={errors.fecha_inicio} />
                 </section>
 
-                <section className={stylesContrato.p}>
-                  <span>hasta el </span>
-                  <span
-                    style={{
-                      display: "inline-flex",
-                      flexDirection: "column",
-                      alignItems: "flex-start",
-                      verticalAlign: "top",
-                    }}
-                  >
-                    <input
-                      className={stylesContrato.inputTexto}
-                      style={estiloInputNegro}
-                      type="date"
-                      min={fechaInicio || fechaActual}
-                      {...register("fecha_fin", {
-                        required: "Introduzca la fecha de fin",
-                        validate: (valor) => {
-                          const inicio = getValues("fecha_inicio");
-                          return (
-                            !inicio ||
-                            valor >= inicio ||
-                            "La fecha de fin no puede ser menor que la fecha de inicio"
-                          );
-                        },
-                      })}
-                    />
-                    <ErrorCampo error={errors.fecha_fin} />
-                  </span>
-                  <span>.</span>
+                <section className={stylesContrato.p} style={ui.row}>
+                  <span>Hasta el:</span>
+                  <input
+                    className={stylesContrato.inputTexto}
+                    style={ui.input}
+                    type="date"
+                    min={fechaInicio || fechaActual}
+                    {...register("fecha_fin", {
+                      required: "Introduzca la fecha de fin",
+                      validate: (valor) => {
+                        const inicio = getValues("fecha_inicio");
+                        return (
+                          !inicio ||
+                          valor >= inicio ||
+                          "La fecha de fin no puede ser menor que la fecha de inicio"
+                        );
+                      },
+                    })}
+                  />
+                  <ErrorCampo error={errors.fecha_fin} />
                 </section>
               </section>
             </Clausula>
 
             <Clausula titulo={`Cláusula VII: ${config.tituloIncumplimiento}`}>
-              <p className={stylesContrato.p}>
+              <p className={stylesContrato.p} style={{ margin: 0 }}>
                 Ante el incumplimiento del servicio por parte del Prestador, se
                 formaliza esta demanda para exigir el cumplimiento y las
                 responsabilidades correspondientes.
               </p>
             </Clausula>
 
-            <Clausula titulo="Firmas:" />
-
-            <section
-              className={stylesContrato.contenedorFirma}
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: "1.5rem 2rem",
-                maxWidth: "100%",
-                minWidth: 0,
-              }}
-            >
-              <section
-                className={stylesContrato.contenedorFirmaInterno}
-                style={{ minWidth: 0, maxWidth: "100%", flex: "1 1 16rem" }}
-              >
-                {representanteActual?.firma_representante_legal && (
-                  <Image
-                    src={representanteActual.firma_representante_legal}
-                    alt={`Firma de ${representanteActual.nombre}`}
-                    title={representanteActual.nombre}
-                    width={250}
-                    height={250}
-                    unoptimized
-                    style={estiloFirma}
-                  />
-                )}
-                <p className={stylesContrato.p} style={estiloTextoFirma}>
-                  Firma del Representante Legal
-                </p>
-              </section>
-
-              <section
-                className={stylesContrato.contenedorFirmaInterno}
-                style={{ minWidth: 0, maxWidth: "100%", flex: "1 1 16rem" }}
-              >
-                {firmaPreview && (
-                  <Image
-                    src={firmaPreview}
-                    alt={firmaArchivo?.name ?? "Firma de Paquetes Turísticos"}
-                    title={firmaArchivo?.name ?? "Firma de Paquetes Turísticos"}
-                    width={250}
-                    height={250}
-                    unoptimized
-                    style={estiloFirma}
-                  />
-                )}
-
-                <input
-                  id="firmaPaquetesTuristicosDemandaServicio"
-                  type="file"
-                  accept=".png, .jpg, .jpeg"
-                  onChange={manejarArchivoFirma}
-                  style={{ display: "none" }}
-                />
-                <label
-                  className={stylesContrato.boton}
-                  htmlFor="firmaPaquetesTuristicosDemandaServicio"
-                  style={{
-                    width: "100%",
-                    maxWidth: "18rem",
-                    boxShadow: "0px 0px 0.7rem 0 #eeeeee86",
-                    display: "flex",
-                    justifyContent: "center",
-                    alignItems: "center",
-                    textAlign: "center",
-                    overflowWrap: "anywhere",
-                    cursor: "pointer",
-                  }}
-                >
-                  {firmaArchivo
-                    ? "Cambiar firma"
-                    : "Firma de Paquetes Turísticos"}
-                </label>
-                {errorFirma && (
-                  <p className={stylesContrato.errorInput}>{errorFirma}</p>
-                )}
-
-                <p className={stylesContrato.p} style={estiloTextoFirma}>
-                  Firma del Representante de Paquetes Turísticos
-                </p>
-              </section>
-            </section>
-
-            <section
-              className={stylesContrato.sectionParteUno}
-              style={{
-                marginTop: "2rem",
-                display: "grid",
-                placeItems: "center",
-                maxWidth: "100%",
-                minWidth: 0,
-              }}
-            >
-              {errorEnvio && (
-                <p className={stylesContrato.errorInput}>{errorEnvio}</p>
-              )}
-              <section
-                className={stylesContrato.contenedorFirma}
-                style={{
-                  columnGap: "2rem",
-                  wordBreak: "break-all",
-                  flexDirection: "row-reverse",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  maxWidth: "100%",
-                  minWidth: 0,
-                }}
-              >
+            <Clausula titulo="Firmas">
+              <section style={ui.signaturesGrid}>
                 <section
                   className={stylesContrato.contenedorFirmaInterno}
-                  style={{ width: "auto" }}
+                  style={ui.sigCard}
                 >
-                  <button
-                    className={`${stylesContrato.boton} ${stylesContrato.botonHoverVerde}`}
-                    style={{ textAlign: "center", width: "14rem" }}
-                    type="submit"
-                    disabled={enviando}
-                  >
-                    {enviando ? "Registrando..." : "Registrar Demanda"}
-                  </button>
+                  <section style={ui.sigBox}>
+                    {representanteActual?.firma_representante_legal ? (
+                      <Image
+                        src={representanteActual.firma_representante_legal}
+                        alt={`Firma de ${representanteActual.nombre}`}
+                        title={representanteActual.nombre}
+                        width={220}
+                        height={120}
+                        unoptimized
+                        style={{ objectFit: "contain", maxHeight: "120px" }}
+                      />
+                    ) : (
+                      <span style={ui.sigPlaceholder}>
+                        {representanteSeleccionado
+                          ? "Firma registrada no disponible"
+                          : "Seleccione un representante legal"}
+                      </span>
+                    )}
+                  </section>
+                  <p className={stylesContrato.p} style={ui.sigLabel}>
+                    Firma del Representante Legal
+                  </p>
                 </section>
+
                 <section
                   className={stylesContrato.contenedorFirmaInterno}
-                  style={{ width: "auto" }}
+                  style={ui.sigCard}
                 >
-                  <button
-                    className={`${stylesContrato.boton} ${stylesContrato.botonHoverRojo}`}
-                    style={{ textAlign: "center", width: "14rem" }}
-                    type="button"
-                    onClick={cancelar}
-                    disabled={enviando}
+                  <section style={ui.sigBox}>
+                    {firmaPreview ? (
+                      <Image
+                        src={firmaPreview}
+                        alt={
+                          firmaArchivo?.name ?? "Firma de Paquetes Turísticos"
+                        }
+                        title={
+                          firmaArchivo?.name ?? "Firma de Paquetes Turísticos"
+                        }
+                        width={220}
+                        height={120}
+                        unoptimized
+                        style={{ objectFit: "contain", maxHeight: "120px" }}
+                      />
+                    ) : (
+                      <span style={ui.sigPlaceholder}>
+                        PNG o JPG (máx. 5 MB)
+                      </span>
+                    )}
+                  </section>
+
+                  <input
+                    id="firmaPaquetesTuristicosDemandaServicio"
+                    type="file"
+                    accept=".png, .jpg, .jpeg"
+                    onChange={manejarArchivoFirma}
+                    style={{ display: "none" }}
+                  />
+                  <label
+                    className={stylesContrato.boton}
+                    htmlFor="firmaPaquetesTuristicosDemandaServicio"
+                    style={ui.uploadBtn}
                   >
-                    Cancelar Demanda
-                  </button>
+                    {firmaArchivo
+                      ? `Cambiar firma (${firmaArchivo.name})`
+                      : "Subir firma de Paquetes Turísticos"}
+                  </label>
+
+                  <ErrorCampo
+                    error={errorFirma ? { message: errorFirma } : null}
+                  />
+
+                  <p className={stylesContrato.p} style={ui.sigLabel}>
+                    Firma del Representante de Paquetes Turísticos
+                  </p>
                 </section>
               </section>
+            </Clausula>
+
+            {errorEnvio && (
+              <p className={stylesContrato.errorInput} style={ui.errorBanner}>
+                {errorEnvio}
+              </p>
+            )}
+
+            <section style={ui.actions}>
+              <button
+                className={`${stylesContrato.boton} ${stylesContrato.botonHoverRojo}`}
+                style={ui.btnCancel}
+                type="button"
+                onClick={cancelar}
+                disabled={enviando}
+              >
+                Cancelar Demanda
+              </button>
+
+              <button
+                className={`${stylesContrato.boton} ${stylesContrato.botonHoverVerde}`}
+                style={ui.btnSubmit}
+                type="submit"
+                disabled={enviando}
+              >
+                {enviando ? "Registrando..." : "Registrar Demanda"}
+              </button>
             </section>
           </>
         )}

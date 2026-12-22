@@ -22,7 +22,11 @@ const normalizarTexto = (texto) =>
 
 const esDemandaSeguro = (item) => {
   const tipo = Number(item?.id_tipo_contrato);
-  return Number.isFinite(tipo) && tipo >= 4 && tipo <= 6;
+  if (Number.isFinite(tipo) && tipo >= 4 && tipo <= 6) return true;
+  const texto = normalizarTexto(item?.tipo_contrato);
+  return ["vida", "seguro transporte", "mortuorio"].some((k) =>
+    texto.includes(k),
+  );
 };
 
 const obtenerSeguroDemandado = (item) =>
@@ -198,7 +202,11 @@ const BuscadorDemandasSeguros = ({ textosFiltrados }) => {
                 const tipoSeguro =
                   obtenerTipoSeguroDemandado(item) ||
                   "Sin tipo de seguro demandado";
-                const idRegistro = item?.id_demanda ?? item?.id ?? "demanda";
+                const idRegistro =
+                  item?.id_demanda ??
+                  item?.id_incidente ??
+                  item?.id ??
+                  "demanda";
                 const claveUnica = `${idRegistro}-${normalizarTexto(
                   seguro,
                 )}-${index}`;

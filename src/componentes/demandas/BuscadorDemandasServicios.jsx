@@ -22,7 +22,11 @@ const normalizarTexto = (texto) =>
 
 const esDemandaServicio = (item) => {
   const tipo = Number(item?.id_tipo_contrato);
-  return Number.isFinite(tipo) && tipo >= 1 && tipo <= 3;
+  if (Number.isFinite(tipo) && tipo >= 1 && tipo <= 3) return true;
+  const texto = normalizarTexto(item?.tipo_contrato);
+  return ["hospedaje", "transporte", "restaurante"].some((k) =>
+    texto.includes(k),
+  );
 };
 
 const obtenerServicioDemandado = (item) =>
@@ -191,7 +195,11 @@ const BuscadorDemandasServicios = ({ textosFiltrados }) => {
                 const tipoServicio =
                   obtenerTipoServicioDemandado(item) ||
                   "Sin tipo de servicio demandado";
-                const idRegistro = item?.id_demanda ?? item?.id ?? "demanda";
+                const idRegistro =
+                  item?.id_demanda ??
+                  item?.id_incidente ??
+                  item?.id ??
+                  "demanda";
                 const claveUnica = `${idRegistro}-${normalizarTexto(
                   servicio,
                 )}-${index}`;

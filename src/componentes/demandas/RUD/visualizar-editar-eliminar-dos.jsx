@@ -419,7 +419,7 @@ const EditarContrato = ({
                           className={stylesContrato.opciones}
                         >
                           <option value={2}>Transferencia</option>
-                          <option value={1}>sectionisas</option>
+                          <option value={1}>Divisa</option>
                         </select>
                       </section>
 

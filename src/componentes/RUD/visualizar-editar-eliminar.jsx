@@ -9,8 +9,37 @@ import stylesContrato from "../styles-nuevocontrato.module.css";
 import { ContratoSeguroPlantilla } from "../contratoSeguroPlantilla.jsx";
 
 const formatearFechaCorta = (fecha) => {
-  if (!fecha) return "";
-  return String(fecha).split("T")[0];
+  if (!fecha) return "No especificada";
+
+  if (fecha instanceof Date && !Number.isNaN(fecha.getTime())) {
+    const dia = String(fecha.getDate()).padStart(2, "0");
+    const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+    const anio = fecha.getFullYear();
+    return `${dia}-${mes}-${anio}`;
+  }
+
+  const texto = String(fecha).trim();
+  const matchIso = texto.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (matchIso) {
+    const [, anio, mes, dia] = matchIso;
+    return `${dia}-${mes}-${anio}`;
+  }
+
+  const matchLatam = texto.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
+  if (matchLatam) {
+    const [, dia, mes, anio] = matchLatam;
+    return `${dia}-${mes}-${anio}`;
+  }
+
+  const parsed = new Date(texto);
+  if (!Number.isNaN(parsed.getTime())) {
+    const dia = String(parsed.getDate()).padStart(2, "0");
+    const mes = String(parsed.getMonth() + 1).padStart(2, "0");
+    const anio = parsed.getFullYear();
+    return `${dia}-${mes}-${anio}`;
+  }
+
+  return texto.split("T")[0];
 };
 
 const ui = {
@@ -411,7 +440,7 @@ const EditarContrato = ({
                           className={stylesContrato.opciones}
                         >
                           <option value={2}>Transferencia</option>
-                          <option value={1}>sectionisas</option>
+                          <option value={1}>Divisa</option>
                         </select>
                       </section>
 

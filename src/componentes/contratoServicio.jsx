@@ -11,7 +11,7 @@ const TAMANO_MAX_FIRMA = 5 * 1024 * 1024; // 5 MB
 const SIN_SERVICIO = "Servicio No Seleccionado";
 
 const METODOS_PAGO_ID = {
-  sectionisas: 1,
+  Divisa: 1,
   Transferencia: 2,
 };
 
@@ -711,7 +711,7 @@ const ContratoServicio = ({
                     })}
                   >
                     <option value="Transferencia">Transferencia</option>
-                    <option value="sectionisas">sectionisas</option>
+                    <option value="Divisa">Divisa</option>
                   </select>
                   <ErrorCampo error={errors.id_metodo_pago} />
                 </section>

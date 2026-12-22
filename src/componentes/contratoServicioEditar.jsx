@@ -7,7 +7,39 @@ import stylesContrato from "./styles-nuevocontrato.module.css";
 
 const formatearInputFecha = (fecha) => {
   if (!fecha) return "";
-  return String(fecha).split("T")[0];
+
+  if (fecha instanceof Date && !Number.isNaN(fecha.getTime())) {
+    const dia = String(fecha.getDate()).padStart(2, "0");
+    const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+    const anio = fecha.getFullYear();
+    return `${anio}-${mes}-${dia}`;
+  }
+
+  const texto = String(fecha).trim();
+
+  // Si ya viene como yyyy-mm-dd o ISO (yyyy-mm-ddTHH:mm:ss...)
+  const matchIso = texto.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (matchIso) {
+    const [, anio, mes, dia] = matchIso;
+    return `${anio}-${mes}-${dia}`;
+  }
+
+  // Si viene como dd-mm-yyyy o dd/mm/yyyy, lo invertimos a yyyy-mm-dd para <input type="date" />
+  const matchLatam = texto.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
+  if (matchLatam) {
+    const [, dia, mes, anio] = matchLatam;
+    return `${anio}-${mes}-${dia}`;
+  }
+
+  const parsed = new Date(texto);
+  if (!Number.isNaN(parsed.getTime())) {
+    const dia = String(parsed.getDate()).padStart(2, "0");
+    const mes = String(parsed.getMonth() + 1).padStart(2, "0");
+    const anio = parsed.getFullYear();
+    return `${anio}-${mes}-${dia}`;
+  }
+
+  return "";
 };
 
 const ui = {
@@ -480,7 +512,7 @@ const ContratoServicioEditar = ({
               ) : (
                 <>
                   <option value="Transferencia">Transferencia</option>
-                  <option value="sectionisas">sectionisas</option>
+                  <option value="Divisa">Divisa</option>
                 </>
               )}
             </select>
