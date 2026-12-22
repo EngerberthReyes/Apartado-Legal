@@ -691,8 +691,8 @@ const ContratoSeguro = ({
                     src={representanteActual.firma_representante_legal}
                     alt={`Firma de ${obtenerNombreRepresentante(representanteActual)}`}
                     title={obtenerNombreRepresentante(representanteActual)}
-                    width={350}
-                    height={350}
+                    width={250}
+                    height={250}
                     unoptimized
                     style={estiloFirma}
                   />

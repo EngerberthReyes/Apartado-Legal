@@ -648,8 +648,8 @@ const DemandaServicio = ({
                     src={representanteActual.firma_representante_legal}
                     alt={`Firma de ${representanteActual.nombre}`}
                     title={representanteActual.nombre}
-                    width={350}
-                    height={350}
+                    width={250}
+                    height={250}
                     unoptimized
                     style={estiloFirma}
                   />
