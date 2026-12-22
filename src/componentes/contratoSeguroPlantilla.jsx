@@ -497,15 +497,15 @@ const ContratoSeguroPlantilla = ({
           <h2 className={stylesContrato.tituloHeader} style={ui.cardTitle}>
             Firmas
           </h2>
-          <div
+          <section
             className={stylesContrato.contenedorFirma}
             style={ui.signaturesRow}
           >
-            <div
+            <section
               className={stylesContrato.contenedorFirmaInterno}
               style={ui.sigCol}
             >
-              <div style={ui.sigBox}>
+              <section style={ui.sigBox}>
                 {contratoPrincipal.firma_representante_legal ? (
                   <Image
                     src={contratoPrincipal.firma_representante_legal}
@@ -519,17 +519,17 @@ const ContratoSeguroPlantilla = ({
                 ) : (
                   <span style={ui.sigPlaceholder}>Firma no disponible</span>
                 )}
-              </div>
+              </section>
               <p className={stylesContrato.p} style={ui.sigLabel}>
                 Firma del Representante Legal
               </p>
-            </div>
+            </section>
 
-            <div
+            <section
               className={stylesContrato.contenedorFirmaInterno}
               style={ui.sigCol}
             >
-              <div style={ui.sigBox}>
+              <section style={ui.sigBox}>
                 {contratoPrincipal.firma_paquete_turistico ? (
                   <Image
                     src={contratoPrincipal.firma_paquete_turistico}
@@ -543,12 +543,12 @@ const ContratoSeguroPlantilla = ({
                 ) : (
                   <span style={ui.sigPlaceholder}>Firma no disponible</span>
                 )}
-              </div>
+              </section>
               <p className={stylesContrato.p} style={ui.sigLabel}>
                 Firma del Representante de Paquetes Turísticos
               </p>
-            </div>
-          </div>
+            </section>
+          </section>
         </section>
       </section>
 

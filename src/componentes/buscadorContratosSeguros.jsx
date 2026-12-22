@@ -118,7 +118,7 @@ const BuscadorContratosSeguros = ({ textosFiltrados }) => {
         Buscador de Contratos en Seguros
       </label>
 
-      <div className={stylesBusqueda.campoWrapper}>
+      <section className={stylesBusqueda.campoWrapper}>
         <input
           id="input-buscador-contratos-seguros"
           ref={inputRef}
@@ -146,7 +146,7 @@ const BuscadorContratosSeguros = ({ textosFiltrados }) => {
         )}
 
         {mostrarContenido && (
-          <div
+          <section
             className={`${stylesBusqueda.container} ${stylesBusqueda.containerAbierto}`}
             role="listbox"
             aria-label="Resultados de búsqueda de seguros"
@@ -171,7 +171,7 @@ const BuscadorContratosSeguros = ({ textosFiltrados }) => {
                 const claveUnica = `${item?.id_contrato ?? "seguro"}-${index}`;
 
                 return (
-                  <div
+                  <section
                     key={claveUnica}
                     className={stylesBusqueda.grupoResultado}
                   >
@@ -195,13 +195,13 @@ const BuscadorContratosSeguros = ({ textosFiltrados }) => {
                         {categoria}
                       </span>
                     </button>
-                  </div>
+                  </section>
                 );
               })
             )}
-          </div>
+          </section>
         )}
-      </div>
+      </section>
     </section>
   );
 };

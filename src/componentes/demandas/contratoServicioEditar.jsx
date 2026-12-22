@@ -476,7 +476,7 @@ const ContratoServicioEditar = ({
               ) : (
                 <>
                   <option value="Transferencia">Transferencia</option>
-                  <option value="Divisas">Divisas</option>
+                  <option value="sectionisas">sectionisas</option>
                 </>
               )}
             </select>
@@ -534,28 +534,28 @@ const ContratoServicioEditar = ({
           <h2 className={stylesContrato.tituloHeader} style={ui.cardTitle}>
             Firmas
           </h2>
-          <div
+          <section
             className={stylesContrato.contenedorFirma}
             style={ui.signaturesGrid}
           >
-            <div
+            <section
               className={stylesContrato.contenedorFirmaInterno}
               style={ui.sigCard}
             >
-              <div
+              <section
                 style={{
                   ...ui.sigValueBox,
                   ...(sinFirmaRepresentante ? ui.pendingBadge : ui.activeBadge),
                 }}
               >
                 {representanteSeleccionado}
-              </div>
+              </section>
               <p className={stylesContrato.p} style={ui.sigLabel}>
                 Firma del Representante Legal
               </p>
-            </div>
+            </section>
 
-            <div
+            <section
               className={stylesContrato.contenedorFirmaInterno}
               style={ui.sigCard}
             >
@@ -569,8 +569,8 @@ const ContratoServicioEditar = ({
               <p className={stylesContrato.p} style={ui.sigLabel}>
                 Firma del Representante de Paquetes Turísticos
               </p>
-            </div>
-          </div>
+            </section>
+          </section>
         </section>
 
         {Object.keys(errors).length > 0 && (

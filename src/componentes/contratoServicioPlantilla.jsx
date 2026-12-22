@@ -356,7 +356,7 @@ const ContratoServicioPlantilla = ({
           >
             Firmas:
           </h2>
-          <div
+          <section
             className={stylesContrato.contenedorFirma}
             style={{
               columnGap: "2rem",
@@ -364,7 +364,7 @@ const ContratoServicioPlantilla = ({
               flexColumn: "column",
             }}
           >
-            <div
+            <section
               className={stylesContrato.contenedorFirmaInterno}
               style={{ width: "50%" }}
             >
@@ -384,9 +384,9 @@ const ContratoServicioPlantilla = ({
                 />
               )}
               <p style={{ fontSize: "20px" }}>Firma del Representante Legal</p>
-            </div>
+            </section>
 
-            <div
+            <section
               className={stylesContrato.contenedorFirmaInterno}
               style={{ width: "100%", textAlign: "center" }}
             >
@@ -408,8 +408,8 @@ const ContratoServicioPlantilla = ({
               <p style={{ fontSize: "20px" }}>
                 Firma del Representante de Paquetes Turísticos
               </p>
-            </div>
-          </div>
+            </section>
+          </section>
         </section>
       </section>
 

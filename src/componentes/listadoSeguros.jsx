@@ -77,6 +77,9 @@ const ListadoSeguros = ({
   setTextosFiltrados,
   textFiltrado = "",
 }) => {
+  const [segurosLocales, setSegurosLocales] = useState(
+    Array.isArray(datosIniciales) ? datosIniciales : [],
+  );
   const [visualizar, setVisualizar] = useState(false);
   const [editar, setEditar] = useState([]);
   const [eliminar, setEliminar] = useState([]);
@@ -93,6 +96,10 @@ const ListadoSeguros = ({
   const [nombreHover, setNombreHover] = useState("");
 
   const timerEliminarRef = useRef(null);
+
+  useEffect(() => {
+    setSegurosLocales(Array.isArray(datosIniciales) ? datosIniciales : []);
+  }, [datosIniciales]);
 
   const punteroSinHover = useCallback(() => {
     setHoverTdIndex(null);
@@ -124,7 +131,7 @@ const ListadoSeguros = ({
   );
 
   const filtrarElementos = useCallback(() => {
-    const listaBase = Array.isArray(datosIniciales) ? datosIniciales : [];
+    const listaBase = Array.isArray(segurosLocales) ? segurosLocales : [];
     const termino = normalizarTexto(textFiltrado).trim();
 
     const filtrados = listaBase.filter((elemento) => {
@@ -143,7 +150,7 @@ const ListadoSeguros = ({
     });
 
     setElementosFiltrados(filtrados.slice().reverse());
-  }, [datosIniciales, textFiltrado]);
+  }, [segurosLocales, textFiltrado]);
 
   useEffect(() => {
     filtrarElementos();
@@ -159,14 +166,14 @@ const ListadoSeguros = ({
 
   const obtenerSeguroRespaldo = useCallback(
     (id) => {
-      const lista = Array.isArray(datosIniciales) ? datosIniciales : [];
+      const lista = Array.isArray(segurosLocales) ? segurosLocales : [];
       return lista.filter(
         (elemento) =>
           Number(elemento?.id_tipo_contrato) > 3 &&
           Number(elemento?.id_contrato) === Number(id),
       );
     },
-    [datosIniciales],
+    [segurosLocales],
   );
 
   const handleClickId = async (id, alteracion) => {
@@ -211,6 +218,17 @@ const ListadoSeguros = ({
       } catch (error) {
         console.error("Error al eliminar el elemento en API:", error);
       }
+
+      setSegurosLocales((prev) =>
+        (prev ?? []).filter(
+          (elemento) => Number(elemento?.id_contrato) !== Number(id),
+        ),
+      );
+      setElementosFiltrados((prev) =>
+        (prev ?? []).filter(
+          (elemento) => Number(elemento?.id_contrato) !== Number(id),
+        ),
+      );
 
       setEliminar(contratoFiltrado);
       setEspecialActivo(true);

@@ -61,8 +61,8 @@ const ContenedorContratos = ({
 
   return (
     <section className={`${stylesContrato.contenedorContrato} ${className}`}>
-      <div className={stylesContrato.grupoSelectores}>
-        <div className={stylesContrato.contenedorTitulo}>
+      <section className={stylesContrato.grupoSelectores}>
+        <section className={stylesContrato.contenedorTitulo}>
           <h2 className={stylesContrato.tituloContratos}>Contratar un</h2>
           <select
             className={stylesContrato.opciones}
@@ -73,9 +73,9 @@ const ContenedorContratos = ({
             <option value="Servicio">Servicio</option>
             <option value="Seguro">Seguro</option>
           </select>
-        </div>
+        </section>
 
-        <div
+        <section
           className={`${stylesContrato.contenedorTitulo} ${stylesContrato.subSelector} ${
             servicioActivo
               ? stylesContrato.aparecerContenedor
@@ -97,9 +97,9 @@ const ContenedorContratos = ({
               Restaurante (Alimentacion)
             </option>
           </select>
-        </div>
+        </section>
 
-        <div
+        <section
           className={`${stylesContrato.contenedorTitulo} ${stylesContrato.subSelector} ${
             seguroActivo
               ? stylesContrato.aparecerContenedor
@@ -117,11 +117,11 @@ const ContenedorContratos = ({
             <option value="Seguro Transporte">de Transporte</option>
             <option value="Mortuorio">Mortuorio</option>
           </select>
-        </div>
-      </div>
+        </section>
+      </section>
 
       {mostrarFormularioServicio && (
-        <div className={stylesContrato.cuerpoFormulario}>
+        <section className={stylesContrato.cuerpoFormulario}>
           <ContratoServicio
             loadingData={loadingData}
             setOpcionServicio={setOpcionServicio}
@@ -133,11 +133,11 @@ const ContenedorContratos = ({
             redireccionarDemandas={redireccionarDemandas}
             redireccionarNuevoContrato={redireccionarNuevoContrato}
           />
-        </div>
+        </section>
       )}
 
       {mostrarFormularioSeguro && (
-        <div className={stylesContrato.cuerpoFormulario}>
+        <section className={stylesContrato.cuerpoFormulario}>
           <ContratoSeguro
             loadingData={loadingData}
             setOpcionServicio={setOpcionServicio}
@@ -148,7 +148,7 @@ const ContenedorContratos = ({
             redireccionarDemandas={redireccionarDemandas}
             redireccionarNuevoContrato={redireccionarNuevoContrato}
           />
-        </div>
+        </section>
       )}
     </section>
   );

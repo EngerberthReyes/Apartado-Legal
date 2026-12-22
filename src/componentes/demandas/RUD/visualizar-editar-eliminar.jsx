@@ -122,7 +122,7 @@ const ui = {
   actions: {
     display: "flex",
     flexWrap: "wrap",
-    justifyContent: "flex-end",
+    justifyContent: "center",
     gap: "0.9rem",
     marginTop: "1.25rem",
   },
@@ -145,20 +145,14 @@ const ui = {
     cursor: "pointer",
   },
   deleteBox: {
-    maxWidth: "520px",
     margin: "auto",
-    padding: "1.35rem 1.6rem",
     borderRadius: "14px",
-    backgroundColor: "#111827",
-    border: "1px solid #22c55e66",
-    boxShadow: "0 18px 40px rgba(0, 0, 0, 0.5)",
     textAlign: "center",
   },
   deleteTitle: {
     margin: 0,
     fontSize: "1.1rem",
     fontWeight: 600,
-    color: "#bbf7d0",
   },
 };
 
@@ -344,7 +338,7 @@ const EditarContrato = ({
                 <form onSubmit={handleSubmit(onSubmit)} noValidate>
                   <header style={ui.headerBox}>
                     <h2 style={ui.title}>Edición de Demanda</h2>
-                    <div style={ui.metaRow}>
+                    <section style={ui.metaRow}>
                       <span style={ui.metaBadge}>
                         Empresa: {datosGet?.razon_social ?? "No especificada"}
                       </span>
@@ -352,7 +346,7 @@ const EditarContrato = ({
                         Servicio Demandado:{" "}
                         {datosGet?.tipo_contrato ?? "No especificado"}
                       </span>
-                    </div>
+                    </section>
                   </header>
 
                   <section
@@ -412,7 +406,7 @@ const EditarContrato = ({
                     )}
                   </section>
 
-                  <div style={ui.actions}>
+                  <section style={ui.actions}>
                     <button
                       type="button"
                       className={`${stylesContrato.boton} ${stylesContrato.botonHoverRojo}`}
@@ -429,7 +423,7 @@ const EditarContrato = ({
                     >
                       {isSubmitting ? "Guardando..." : "Guardar Cambios"}
                     </button>
-                  </div>
+                  </section>
                 </form>
               </section>
             </section>
@@ -461,7 +455,6 @@ const EliminarContrato = ({ eliminar = [], especialActivo }) => {
               className={`${styleContenedorFixed.sectionInformacionEliminar} ${styleContenedorFixed.especialMente}`}
             >
               <section
-                style={ui.deleteBox}
                 className={`${styleContenedorFixed.contenedor} animate__animated`}
               >
                 <h2

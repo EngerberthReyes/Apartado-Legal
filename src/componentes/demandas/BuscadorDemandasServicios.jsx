@@ -137,7 +137,7 @@ const BuscadorDemandasServicios = ({ textosFiltrados }) => {
         Buscador de Demandas en Servicios
       </label>
 
-      <div className={stylesBusqueda.campoWrapper}>
+      <section className={stylesBusqueda.campoWrapper}>
         <input
           id="input-buscador-demandas-servicios"
           ref={inputRef}
@@ -169,7 +169,7 @@ const BuscadorDemandasServicios = ({ textosFiltrados }) => {
         )}
 
         {mostrarContenido && (
-          <div
+          <section
             className={`container ${stylesBusqueda.container} ${stylesBusqueda.containerAbierto}`}
             role="listbox"
             aria-label="Resultados de búsqueda de demandas en servicios"
@@ -197,7 +197,7 @@ const BuscadorDemandasServicios = ({ textosFiltrados }) => {
                 )}-${index}`;
 
                 return (
-                  <div
+                  <section
                     key={claveUnica}
                     className={stylesBusqueda.grupoResultado}
                   >
@@ -225,13 +225,13 @@ const BuscadorDemandasServicios = ({ textosFiltrados }) => {
                         {tipoServicio}
                       </span>
                     </button>
-                  </div>
+                  </section>
                 );
               })
             )}
-          </div>
+          </section>
         )}
-      </div>
+      </section>
     </section>
   );
 };

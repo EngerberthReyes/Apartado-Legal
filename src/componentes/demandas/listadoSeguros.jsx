@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
-import styles from "../../app/contratos/styles-contratos.module.css";
 import BuscadorDemandasSeguros from "./BuscadorDemandasSeguros.jsx";
 import LoadingLista from "./loadingLista.jsx";
 import {
@@ -35,91 +34,222 @@ const esDemandaSeguroValida = (elemento) => {
 
 const obtenerValorColumna = (demanda, campo) => {
   if (campo === "fecha_emision") {
-    return demanda?.fecha_emision ?? demanda?.fecha_registro ?? "—";
+    const fecha = demanda?.fecha_emision ?? demanda?.fecha_registro;
+    if (fecha == null || fecha === "") return "—";
+    return String(fecha).split("T")[0];
   }
   const valor = demanda?.[campo];
-  return valor === null || valor === undefined || valor === "" ? "—" : valor;
+  if (valor == null || valor === "") return "—";
+  return String(valor);
 };
 
-const ESTILOS = {
-  celda: {
-    boxSizing: "border-box",
-    maxWidth: "14rem",
-    minWidth: "7rem",
-    overflowWrap: "anywhere",
-    wordBreak: "break-word",
-    verticalAlign: "middle",
-    padding: "0.75rem 0.85rem",
-    transition: "background-color 0.15s ease",
-  },
-  pestana: (activa) => ({
-    boxSizing: "border-box",
-    flex: "1 1 7.5rem",
-    minWidth: 0,
-    maxWidth: "100%",
-    minHeight: "2.85rem",
-    padding: "0.6rem 0.9rem",
-    fontSize: "clamp(0.92rem, 1.15vw, 1.05rem)",
-    display: "flex",
-    justifyContent: "center",
-    alignItems: "center",
-    outline: activa ? "2px solid #000000" : "none",
-    outlineOffset: activa ? "1px" : "0px",
-  }),
-  botonAccion: ({ bg, color, disabled = false }) => ({
-    boxSizing: "border-box",
-    backgroundColor: bg,
+const ui = {
+  wrapper: {
     width: "100%",
-    maxWidth: "100%",
-    minWidth: 0,
-    minHeight: "2.85rem",
-    margin: 0,
-    padding: "0.6rem 0.85rem",
-    color,
-    fontWeight: 700,
-    fontSize: "0.9rem",
-    border: "none",
-    borderRadius: "0.45rem",
-    cursor: disabled ? "not-allowed" : "pointer",
-    opacity: disabled ? 0.65 : 1,
-    overflowWrap: "anywhere",
-    transition: "opacity 0.15s ease, transform 0.1s ease",
-  }),
-  celdaAccion: {
+    maxWidth: "1200px",
+    margin: "1.5rem auto",
+    padding: "0 1rem",
     boxSizing: "border-box",
-    backgroundColor: "transparent",
-    padding: "0.45rem",
-    borderBottom: "none",
-    minWidth: "8.5rem",
+    color: "#f8fafc",
+    fontFamily: "inherit",
+  },
+  topBar: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "1rem",
+    marginBottom: "1rem",
+  },
+  title: {
+    margin: 0,
+    fontSize: "1.5rem",
+    fontWeight: 700,
+    lineHeight: 1.2,
+  },
+  subMeta: {
+    margin: "0.25rem 0 0",
+    fontSize: "0.875rem",
+    color: "#94a3b8",
+  },
+  btnNuevo: {
+    padding: "0.65rem 1.15rem",
+    borderRadius: "8px",
+    border: "none",
+    backgroundColor: "#2563eb",
+    color: "#ffffff",
+    fontWeight: 600,
+    fontSize: "0.9rem",
+    cursor: "pointer",
+  },
+  controlsBar: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "0.75rem",
+    padding: "0.75rem 1rem",
+    borderRadius: "10px",
+    backgroundColor: "#111827",
+    border: "1px solid #1f2937",
+    marginBottom: "1rem",
+  },
+  leftControls: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: "0.5rem",
+  },
+  pillBtn: (activa) => ({
+    padding: "0.48rem 0.9rem",
+    borderRadius: "7px",
+    border: activa ? "1px solid #3b82f6" : "1px solid #334155",
+    backgroundColor: activa ? "#1d4ed8" : "#0f172a",
+    color: activa ? "#ffffff" : "#cbd5e1",
+    fontWeight: 600,
+    fontSize: "0.85rem",
+    cursor: "pointer",
+  }),
+  btnRefresh: {
+    padding: "0.48rem 0.85rem",
+    borderRadius: "7px",
+    border: "1px solid #334155",
+    backgroundColor: "#1e293b",
+    color: "#e2e8f0",
+    fontWeight: 500,
+    fontSize: "0.85rem",
+    cursor: "pointer",
+  },
+  searchBox: {
+    flex: "1 1 240px",
+    maxWidth: "340px",
+  },
+  tableContainer: {
+    position: "relative",
+    width: "100%",
+    borderRadius: "10px",
+    backgroundColor: "#111827",
+    border: "1px solid #1f2937",
+    overflow: "hidden",
+  },
+  loadingBox: {
+    position: "absolute",
+    inset: 0,
+    zIndex: 20,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(15, 23, 42, 0.75)",
+  },
+  table: {
+    width: "100%",
+    borderCollapse: "collapse",
+    tableLayout: "fixed",
+  },
+  th: {
+    padding: "0.75rem 0.9rem",
+    textAlign: "left",
+    fontSize: "0.78rem",
+    fontWeight: 700,
+    textTransform: "uppercase",
+    letterSpacing: "0.04em",
+    color: "#94a3b8",
+    backgroundColor: "#0f172a",
+    borderBottom: "1px solid #1f2937",
+  },
+  thActions: {
+    padding: "0.75rem 0.9rem",
+    textAlign: "right",
+    fontSize: "0.78rem",
+    fontWeight: 700,
+    textTransform: "uppercase",
+    letterSpacing: "0.04em",
+    color: "#94a3b8",
+    backgroundColor: "#0f172a",
+    borderBottom: "1px solid #1f2937",
+    width: "180px",
+  },
+  tr: (hovered) => ({
+    backgroundColor: hovered ? "#1e293b" : "transparent",
+    borderBottom: "1px solid #1f2937",
+    cursor: "pointer",
+  }),
+  td: {
+    padding: "0.75rem 0.9rem",
+    fontSize: "0.9rem",
+    color: "#e2e8f0",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
     verticalAlign: "middle",
+  },
+  tdActions: {
+    padding: "0.55rem 0.9rem",
+    textAlign: "right",
+    verticalAlign: "middle",
+    whiteSpace: "nowrap",
+  },
+  actionsGroup: {
+    display: "inline-flex",
+    gap: "0.4rem",
+  },
+  btnDelete: {
+    padding: "0.38rem 0.65rem",
+    borderRadius: "6px",
+    border: "none",
+    backgroundColor: "#dc2626",
+    color: "#ffffff",
+    fontWeight: 600,
+    fontSize: "0.78rem",
+    cursor: "pointer",
+  },
+  emptyTd: {
+    padding: "2.25rem 1rem",
+    textAlign: "center",
+    color: "#94a3b8",
+    fontSize: "0.95rem",
   },
   overlayModal: {
     position: "fixed",
     inset: 0,
     zIndex: 500,
-    backgroundColor: "rgba(0, 0, 0, 0.7)",
-    backdropFilter: "blur(2px)",
+    backgroundColor: "rgba(0, 0, 0, 0.75)",
     display: "flex",
     justifyContent: "center",
     alignItems: "center",
     padding: "1rem",
   },
   cajaModal: {
-    backgroundColor: "#ffffff",
-    color: "#111111",
+    backgroundColor: "#111827",
+    color: "#f8fafc",
     padding: "1.5rem",
-    borderRadius: "0.65rem",
+    borderRadius: "10px",
+    border: "1px solid #1f2937",
     maxWidth: "34rem",
     width: "100%",
-    boxShadow: "0 20px 45px rgba(0, 0, 0, 0.35)",
+    boxShadow: "0 20px 45px rgba(0, 0, 0, 0.5)",
     display: "flex",
     flexDirection: "column",
     gap: "0.75rem",
   },
   filaDetalle: {
     margin: 0,
+    fontSize: "0.9rem",
+    color: "#e2e8f0",
     lineHeight: 1.45,
     overflowWrap: "anywhere",
+  },
+  btnCerrarModal: {
+    marginTop: "0.5rem",
+    padding: "0.6rem 1.1rem",
+    borderRadius: "8px",
+    border: "none",
+    backgroundColor: "#2563eb",
+    color: "#ffffff",
+    fontWeight: 600,
+    fontSize: "0.85rem",
+    cursor: "pointer",
+    alignSelf: "flex-end",
   },
 };
 
@@ -151,6 +281,9 @@ const ListadoSeguros = ({
   vistaActiva,
   onCambiarVista,
 }) => {
+  const [demandasLocales, setDemandasLocales] = useState(
+    Array.isArray(datosIniciales) ? datosIniciales : [],
+  );
   const [demandaSeleccionada, setDemandaSeleccionada] = useState(null);
   const [modalAbierto, setModalAbierto] = useState(false);
   const [filaHover, setFilaHover] = useState(null);
@@ -168,6 +301,10 @@ const ListadoSeguros = ({
   const loadingDataRef = useRef(loadingData);
 
   useEffect(() => {
+    setDemandasLocales(Array.isArray(datosIniciales) ? datosIniciales : []);
+  }, [datosIniciales]);
+
+  useEffect(() => {
     loadingDataRef.current = loadingData;
   }, [loadingData]);
 
@@ -179,10 +316,11 @@ const ListadoSeguros = ({
         ? null
         : "seguros";
 
-  const esVistaGeneral = Boolean(
-    contenedorTabla?.classList?.contains(styles.contenedorTablaGeneral),
-  );
-  const mostrarAcciones = !esVistaGeneral;
+  const esGeneral = pestanaActiva === null;
+  const esServicios = pestanaActiva === "servicios";
+  const esSeguros = pestanaActiva === "seguros";
+
+  const mostrarAcciones = Boolean(botones) && !Boolean(contenedorTabla);
 
   const activarVisualizar = useCallback(
     (valor) => {
@@ -261,7 +399,7 @@ const ListadoSeguros = ({
   const elementosFiltrados = useMemo(() => {
     const termino = (textFiltrado ?? "").trim().toLowerCase();
 
-    return (datosIniciales ?? [])
+    return (demandasLocales ?? [])
       .filter((elemento) => {
         if (!esDemandaSeguroValida(elemento)) {
           return false;
@@ -278,7 +416,7 @@ const ListadoSeguros = ({
         );
       })
       .reverse();
-  }, [datosIniciales, textFiltrado]);
+  }, [demandasLocales, textFiltrado]);
 
   const hayFilas = elementosFiltrados.length > 0;
 
@@ -320,7 +458,7 @@ const ListadoSeguros = ({
 
   const obtenerDemanda = useCallback(
     async (id) => {
-      const localMatch = (datosIniciales ?? []).find(
+      const localMatch = (demandasLocales ?? []).find(
         (item) =>
           esDemandaSeguroValida(item) && Number(item.id_demanda) === Number(id),
       );
@@ -336,7 +474,7 @@ const ListadoSeguros = ({
         return localMatch ?? null;
       }
     },
-    [datosIniciales],
+    [demandasLocales],
   );
 
   const verDemanda = useCallback(
@@ -373,6 +511,10 @@ const ListadoSeguros = ({
       } finally {
         setEliminandoId(null);
       }
+
+      setDemandasLocales((prev) =>
+        (prev ?? []).filter((item) => Number(item.id_demanda) !== Number(id)),
+      );
 
       activarEliminar(demanda ? [demanda] : [{ id_demanda: id }]);
       activarVisualizar(false);
@@ -460,17 +602,24 @@ const ListadoSeguros = ({
     ],
   );
 
-  const tituloPrincipal =
-    pestanaActiva === null
-      ? "Demandas [General: Servicios y Seguros]"
-      : "Demandas de Seguros";
+  const tituloLista = esGeneral ? "Demandas · General" : "Demandas · Seguros";
 
-  const textoSinRegistros = "Sin Registro de Demandas en Seguros...";
+  const textoSinRegistros = "No hay demandas de seguros registradas.";
 
-  const textoFiltroRecortado =
-    textFiltrado.length > 24
-      ? `${textFiltrado.substring(0, 24)}...`
-      : textFiltrado;
+  const mensajeVacio = textFiltrado ? (
+    <>
+      Sin resultados para{" "}
+      <strong>
+        &quot;
+        {textFiltrado.length > 24
+          ? `${textFiltrado.substring(0, 24)}...`
+          : textFiltrado}
+        &quot;
+      </strong>
+    </>
+  ) : (
+    textoSinRegistros
+  );
 
   const activaVisualizar = Boolean(weaActiva || weaActivaLocal);
   const activaEditar = Boolean(weaActivaEditar || weaActivaEditarLocal);
@@ -508,315 +657,193 @@ const ListadoSeguros = ({
       />
 
       {(mostrarVisualizarModal || mostrarEditarModal) && (
-        <div
+        <section
           role="dialog"
           aria-modal="true"
           aria-labelledby="titulo-modal-seguro"
-          style={ESTILOS.overlayModal}
+          style={ui.overlayModal}
           onClick={cerrarModal}
         >
-          <div style={ESTILOS.cajaModal} onClick={(e) => e.stopPropagation()}>
-            <h2
-              id="titulo-modal-seguro"
-              style={{ margin: 0, fontSize: "1.25rem" }}
-            >
+          <section style={ui.cajaModal} onClick={(e) => e.stopPropagation()}>
+            <h2 id="titulo-modal-seguro" style={ui.title}>
               {mostrarEditarModal ? "Editar" : "Detalle de"} Demanda #
-              {demandaSeleccionada.id_demanda} —{" "}
+              {demandaSeleccionada.id_demanda} ·{" "}
               {demandaSeleccionada.razon_social}
             </h2>
-            <p style={ESTILOS.filaDetalle}>
+            <p style={ui.filaDetalle}>
               <strong>Tipo:</strong>{" "}
               {obtenerValorColumna(demandaSeleccionada, "tipo_contrato")}
             </p>
-            <p style={ESTILOS.filaDetalle}>
+            <p style={ui.filaDetalle}>
               <strong>Motivo:</strong>{" "}
               {obtenerValorColumna(demandaSeleccionada, "motivo_demanda")}
             </p>
-            <p style={ESTILOS.filaDetalle}>
+            <p style={ui.filaDetalle}>
               <strong>Estado:</strong>{" "}
               {obtenerValorColumna(demandaSeleccionada, "estado_demanda")}
             </p>
-            <p style={ESTILOS.filaDetalle}>
+            <p style={ui.filaDetalle}>
               <strong>Fecha de emisión:</strong>{" "}
               {obtenerValorColumna(demandaSeleccionada, "fecha_emision")}
             </p>
             <button
               type="button"
-              style={ESTILOS.botonAccion({ bg: "#fde105", color: "#000000" })}
+              style={ui.btnCerrarModal}
               onClick={cerrarModal}
             >
               Cerrar
             </button>
-          </div>
-        </div>
+          </section>
+        </section>
       )}
 
-      <section className={styles.contenedorGeneral}>
-        <section className={styles.contenedorGeneralDos}>
-          <section className={styles.contenedorInformacion}>
-            <section className={styles.contenedorTitulo}>
-              <h1 className={styles.tituloContratos}>{tituloPrincipal}</h1>
-              {redireccionarNuevoContrato && (
-                <button
-                  type="button"
-                  className={styles.boton}
-                  onClick={() => {
-                    salirHover();
-                    redireccionarNuevoContrato();
-                  }}
-                  style={{
-                    maxWidth: "min(100%, 18rem)",
-                    minHeight: "3.25rem",
-                  }}
-                >
-                  {buttonText}
-                </button>
-              )}
-            </section>
+      <section style={ui.wrapper}>
+        <section style={ui.topBar}>
+          <section>
+            <h1 style={ui.title}>{tituloLista}</h1>
+            <p style={ui.subMeta}>
+              {elementosFiltrados.length}{" "}
+              {elementosFiltrados.length === 1
+                ? "registro encontrado"
+                : "registros encontrados"}{" "}
+              · Pulsa Enter para actualizar
+            </p>
+          </section>
 
-            <section className={styles.contenedorActualizador}>
-              <div
-                style={{
-                  boxSizing: "border-box",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "0.55rem",
-                  minWidth: 0,
-                  maxWidth: "100%",
-                }}
-              >
-                <p
-                  style={{
-                    margin: 0,
-                    padding: 0,
-                    fontSize: "0.92rem",
-                    opacity: 0.9,
-                    minWidth: 0,
-                    maxWidth: "100%",
-                    overflowWrap: "anywhere",
-                  }}
-                >
-                  Recargue la lista presionando Enter.
-                </p>
-                <button
-                  type="button"
-                  className={styles.boton}
-                  style={{
-                    width: "100%",
-                    maxWidth: "min(100%, 17.5rem)",
-                    minHeight: "2.85rem",
-                    fontSize: "clamp(0.92rem, 1.15vw, 1.05rem)",
-                    display: "flex",
-                    justifyContent: "center",
-                    alignItems: "center",
-                  }}
-                  onClick={() => loadingDataRef.current?.()}
-                >
-                  Actualizar Lista de Demandas
-                </button>
-              </div>
-
-              {mostrarAcciones && botones && (
-                <div
-                  role="tablist"
-                  aria-label="Filtrar demandas por categoría"
-                  style={{
-                    boxSizing: "border-box",
-                    display: "flex",
-                    flexWrap: "wrap",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: "0.75rem 1rem",
-                    minWidth: 0,
-                    flex: "1 1 14rem",
-                    maxWidth: "100%",
-                  }}
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={pestanaActiva === "servicios"}
-                    className={`${styles.boton} ${
-                      pestanaActiva === "servicios"
-                        ? styles.botonPestanaActiva
-                        : ""
-                    }`}
-                    style={ESTILOS.pestana(pestanaActiva === "servicios")}
-                    onClick={() => alternarPestana("servicios")}
-                  >
-                    Servicios
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={pestanaActiva === "seguros"}
-                    className={`${styles.boton} ${
-                      pestanaActiva === "seguros"
-                        ? styles.botonPestanaActiva
-                        : ""
-                    }`}
-                    style={ESTILOS.pestana(pestanaActiva === "seguros")}
-                    onClick={() => alternarPestana("seguros")}
-                  >
-                    Seguros
-                  </button>
-                </div>
-              )}
-
-              <BuscadorDemandasSeguros textosFiltrados={setTextosFiltrados} />
-            </section>
-
-            {esVistaGeneral && (
-              <p
-                style={{
-                  margin: "0.5rem 0 0 0",
-                  padding: 0,
-                  fontWeight: 600,
-                  maxWidth: "100%",
-                  minWidth: 0,
-                  overflowWrap: "anywhere",
-                }}
-              >
-                Registros Encontrados: {elementosFiltrados.length}
-              </p>
-            )}
-
-            <div
-              style={{
-                boxSizing: "border-box",
-                position: "relative",
-                display: "flex",
-                flexDirection: "column",
-                width: "100%",
-                maxWidth: "100%",
-                minWidth: 0,
-                overflowX: "auto",
-                borderRadius: "0.5rem",
+          {redireccionarNuevoContrato && buttonText && (
+            <button
+              type="button"
+              style={ui.btnNuevo}
+              onClick={() => {
+                salirHover();
+                redireccionarNuevoContrato();
               }}
             >
-              {isLoading && (
-                <div
-                  style={{
-                    boxSizing: "border-box",
-                    position: "absolute",
-                    inset: 0,
-                    zIndex: 20,
-                    display: "flex",
-                    justifyContent: "center",
-                    alignItems: "center",
-                    width: "100%",
-                    backgroundColor: "rgba(0, 0, 0, 0.78)",
-                  }}
+              {buttonText}
+            </button>
+          )}
+        </section>
+
+        <section style={ui.controlsBar}>
+          <section style={ui.leftControls}>
+            {mostrarAcciones && botones && (
+              <>
+                <button
+                  type="button"
+                  style={ui.pillBtn(esGeneral)}
+                  onClick={() => alternarPestana(null)}
                 >
-                  <LoadingLista />
-                </div>
-              )}
+                  General
+                </button>
+                <button
+                  type="button"
+                  style={ui.pillBtn(esServicios)}
+                  onClick={() => alternarPestana("servicios")}
+                >
+                  Servicios
+                </button>
+                <button
+                  type="button"
+                  style={ui.pillBtn(esSeguros)}
+                  onClick={() => alternarPestana("seguros")}
+                >
+                  Seguros
+                </button>
+              </>
+            )}
 
-              <table className={`tabla ${styles.tabla}`}>
-                <thead className={styles.thead}>
-                  <tr
-                    className={styles.tr}
-                    style={
-                      hayFilas ? { backgroundColor: "#fde105" } : undefined
-                    }
-                  >
-                    {COLUMNAS.map(({ campo, titulo }) => (
-                      <th key={campo} className={styles.th}>
-                        {titulo}
-                      </th>
-                    ))}
-                    {mostrarAcciones && (
-                      <th className={styles.th} colSpan="1">
-                        Registros Encontrados: {elementosFiltrados.length}
-                      </th>
-                    )}
-                  </tr>
-                </thead>
+            <button
+              type="button"
+              style={ui.btnRefresh}
+              onClick={() => loadingDataRef.current?.()}
+            >
+              Actualizar
+            </button>
+          </section>
 
-                <tbody className={`${styles.tbody} ${styles.cuerpoTabla}`}>
-                  {hayFilas
-                    ? elementosFiltrados.map((demanda, indice) => {
-                        const estaEliminando =
-                          Number(eliminandoId) === Number(demanda.id_demanda);
+          <section style={ui.searchBox}>
+            <BuscadorDemandasSeguros textosFiltrados={setTextosFiltrados} />
+          </section>
+        </section>
 
-                        return (
-                          <tr
-                            className={styles.tr}
-                            key={demanda.id_demanda}
-                            style={{ cursor: "pointer" }}
-                            onClick={() => verDemanda(demanda.id_demanda)}
+        <section style={ui.tableContainer}>
+          {isLoading && (
+            <section style={ui.loadingBox}>
+              <LoadingLista />
+            </section>
+          )}
+
+          <table style={ui.table}>
+            <thead>
+              <tr>
+                {COLUMNAS.map(({ campo, titulo }) => (
+                  <th key={campo} style={ui.th}>
+                    {titulo}
+                  </th>
+                ))}
+                {mostrarAcciones && <th style={ui.thActions}>Acciones</th>}
+              </tr>
+            </thead>
+
+            <tbody>
+              {hayFilas
+                ? elementosFiltrados.map((demanda, indice) => {
+                    const estaHovered = filaHover === indice;
+                    const estaEliminando =
+                      Number(eliminandoId) === Number(demanda.id_demanda);
+
+                    return (
+                      <tr
+                        key={demanda.id_demanda ?? `fila-${indice}`}
+                        style={ui.tr(estaHovered)}
+                        onClick={() => verDemanda(demanda.id_demanda)}
+                        onMouseEnter={() => entrarFila(indice)}
+                        onMouseLeave={salirHover}
+                      >
+                        {COLUMNAS.map(({ campo }) => (
+                          <td
+                            key={campo}
+                            style={ui.td}
+                            title={obtenerValorColumna(demanda, campo)}
                           >
-                            {COLUMNAS.map(({ campo }) => (
-                              <td
-                                key={campo}
-                                className={`${styles.td} ${styles.borderNoneTd}`}
-                                onMouseEnter={() => entrarFila(indice)}
-                                onMouseLeave={salirHover}
-                                style={{
-                                  ...ESTILOS.celda,
-                                  backgroundColor:
-                                    filaHover === indice
-                                      ? "rgba(253, 225, 5, 0.16)"
-                                      : "transparent",
-                                }}
-                              >
-                                {obtenerValorColumna(demanda, campo)}
-                              </td>
-                            ))}
+                            {obtenerValorColumna(demanda, campo)}
+                          </td>
+                        ))}
 
-                            {mostrarAcciones && (
-                              <td
-                                className={`${styles.td} ${styles.borderNoneTd}`}
-                                style={ESTILOS.celdaAccion}
+                        {mostrarAcciones && (
+                          <td style={ui.tdActions}>
+                            <section style={ui.actionsGroup}>
+                              <button
+                                type="button"
+                                disabled={estaEliminando}
+                                style={ui.btnDelete}
                                 onMouseEnter={() => entrarAccion(indice)}
                                 onMouseLeave={salirHover}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  eliminarDemanda(demanda.id_demanda);
+                                }}
                               >
-                                <button
-                                  type="button"
-                                  disabled={estaEliminando}
-                                  style={ESTILOS.botonAccion({
-                                    bg: "#d92d20",
-                                    color: "#ffffff",
-                                    disabled: estaEliminando,
-                                  })}
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    eliminarDemanda(demanda.id_demanda);
-                                  }}
-                                >
-                                  {estaEliminando
-                                    ? "Eliminando..."
-                                    : "Eliminar Demanda"}
-                                </button>
-                              </td>
-                            )}
-                          </tr>
-                        );
-                      })
-                    : !isLoading && (
-                        <tr>
-                          <td
-                            colSpan={
-                              COLUMNAS.length + (mostrarAcciones ? 1 : 0)
-                            }
-                            style={{
-                              textAlign: "center",
-                              minHeight: "10rem",
-                              padding: "1.5rem 1rem",
-                              fontSize: "clamp(1.05rem, 1.8vw, 1.5rem)",
-                              overflowWrap: "anywhere",
-                            }}
-                          >
-                            {textFiltrado
-                              ? `Sin Resultados Para: "${textoFiltroRecortado}"`
-                              : textoSinRegistros}
+                                {estaEliminando ? "Eliminando..." : "Eliminar"}
+                              </button>
+                            </section>
                           </td>
-                        </tr>
-                      )}
-                </tbody>
-              </table>
-            </div>
-          </section>
+                        )}
+                      </tr>
+                    );
+                  })
+                : !isLoading && (
+                    <tr>
+                      <td
+                        colSpan={COLUMNAS.length + (mostrarAcciones ? 1 : 0)}
+                        style={ui.emptyTd}
+                      >
+                        {mensajeVacio}
+                      </td>
+                    </tr>
+                  )}
+            </tbody>
+          </table>
         </section>
       </section>
     </>

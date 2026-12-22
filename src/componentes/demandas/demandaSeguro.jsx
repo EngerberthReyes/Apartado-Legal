@@ -564,7 +564,7 @@ const DemandaSeguro = ({
                     {...register("id_metodo_pago", { required: true })}
                   >
                     <option value="Transferencia">Transferencia</option>
-                    <option value="Divisas">Divisas</option>
+                    <option value="sectionisas">sectionisas</option>
                   </select>
                 </section>
 

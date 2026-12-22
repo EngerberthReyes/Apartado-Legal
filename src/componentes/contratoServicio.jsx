@@ -11,7 +11,7 @@ const TAMANO_MAX_FIRMA = 5 * 1024 * 1024; // 5 MB
 const SIN_SERVICIO = "Servicio No Seleccionado";
 
 const METODOS_PAGO_ID = {
-  Divisas: 1,
+  sectionisas: 1,
   Transferencia: 2,
 };
 
@@ -692,14 +692,14 @@ const ContratoServicio = ({
             </Clausula>
 
             <Clausula titulo="Cláusula V: Forma de Pago">
-              <div
+              <section
                 style={{
                   display: "flex",
                   flexDirection: "column",
                   gap: "0.85rem",
                 }}
               >
-                <div className={stylesContrato.p} style={ui.row}>
+                <section className={stylesContrato.p} style={ui.row}>
                   <span>
                     El Servicio acuerda realizar los pagos a través de:
                   </span>
@@ -711,12 +711,12 @@ const ContratoServicio = ({
                     })}
                   >
                     <option value="Transferencia">Transferencia</option>
-                    <option value="Divisas">Divisas</option>
+                    <option value="sectionisas">sectionisas</option>
                   </select>
                   <ErrorCampo error={errors.id_metodo_pago} />
-                </div>
+                </section>
 
-                <div className={stylesContrato.p} style={ui.row}>
+                <section className={stylesContrato.p} style={ui.row}>
                   <span>Con un costo de:</span>
                   <input
                     min="0"
@@ -736,19 +736,19 @@ const ContratoServicio = ({
                   />
                   <strong>$</strong>
                   <ErrorCampo error={errors.costo} />
-                </div>
-              </div>
+                </section>
+              </section>
             </Clausula>
 
             <Clausula titulo="Cláusula VI: Vigencia del Servicio">
-              <div
+              <section
                 style={{
                   display: "flex",
                   flexDirection: "column",
                   gap: "0.85rem",
                 }}
               >
-                <div className={stylesContrato.p} style={ui.row}>
+                <section className={stylesContrato.p} style={ui.row}>
                   <span>
                     Este servicio destinado a <strong>{opcionServicio}</strong>{" "}
                     tendrá vigencia desde el:
@@ -772,9 +772,9 @@ const ContratoServicio = ({
                     })}
                   />
                   <ErrorCampo error={errors.fecha_inicio} />
-                </div>
+                </section>
 
-                <div className={stylesContrato.p} style={ui.row}>
+                <section className={stylesContrato.p} style={ui.row}>
                   <span>Hasta el:</span>
                   <input
                     className={stylesContrato.inputTexto}
@@ -794,8 +794,8 @@ const ContratoServicio = ({
                     })}
                   />
                   <ErrorCampo error={errors.fecha_fin} />
-                </div>
-              </div>
+                </section>
+              </section>
             </Clausula>
 
             <Clausula titulo={`Cláusula VII: ${config.tituloIncumplimiento}`}>
@@ -807,12 +807,12 @@ const ContratoServicio = ({
             </Clausula>
 
             <Clausula titulo="Firmas">
-              <div style={ui.signaturesGrid}>
-                <div
+              <section style={ui.signaturesGrid}>
+                <section
                   className={stylesContrato.contenedorFirmaInterno}
                   style={ui.sigCard}
                 >
-                  <div style={ui.sigBox}>
+                  <section style={ui.sigBox}>
                     {representanteActual?.firma_representante_legal ? (
                       <Image
                         src={representanteActual.firma_representante_legal}
@@ -830,17 +830,17 @@ const ContratoServicio = ({
                           : "Seleccione un representante legal"}
                       </span>
                     )}
-                  </div>
+                  </section>
                   <p className={stylesContrato.p} style={ui.sigLabel}>
                     Firma del Representante Legal
                   </p>
-                </div>
+                </section>
 
-                <div
+                <section
                   className={stylesContrato.contenedorFirmaInterno}
                   style={ui.sigCard}
                 >
-                  <div style={ui.sigBox}>
+                  <section style={ui.sigBox}>
                     {firmaPreview ? (
                       <Image
                         src={firmaPreview}
@@ -860,7 +860,7 @@ const ContratoServicio = ({
                         PNG o JPG (máx. 5 MB)
                       </span>
                     )}
-                  </div>
+                  </section>
 
                   <input
                     id="firmaPaquetesTuristicos"
@@ -886,8 +886,8 @@ const ContratoServicio = ({
                   <p className={stylesContrato.p} style={ui.sigLabel}>
                     Firma del Representante de Paquetes Turísticos
                   </p>
-                </div>
-              </div>
+                </section>
+              </section>
             </Clausula>
 
             {errorEnvio && (
@@ -896,7 +896,7 @@ const ContratoServicio = ({
               </p>
             )}
 
-            <div style={ui.actions}>
+            <section style={ui.actions}>
               <button
                 className={`${stylesContrato.boton} ${stylesContrato.botonHoverRojo}`}
                 style={ui.btnCancel}
@@ -915,7 +915,7 @@ const ContratoServicio = ({
               >
                 {enviando ? "Contratando..." : "Contratar Servicio"}
               </button>
-            </div>
+            </section>
           </>
         )}
       </form>

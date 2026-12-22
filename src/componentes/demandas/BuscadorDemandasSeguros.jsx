@@ -144,7 +144,7 @@ const BuscadorDemandasSeguros = ({ textosFiltrados }) => {
         Buscador de Demandas en Seguros
       </label>
 
-      <div className={stylesBusqueda.campoWrapper}>
+      <section className={stylesBusqueda.campoWrapper}>
         <input
           id="input-buscador-demandas-seguros"
           ref={inputRef}
@@ -176,7 +176,7 @@ const BuscadorDemandasSeguros = ({ textosFiltrados }) => {
         )}
 
         {mostrarContenido && (
-          <div
+          <section
             className={`container ${stylesBusqueda.container} ${stylesBusqueda.containerAbierto}`}
             role="listbox"
             aria-label="Resultados de búsqueda de demandas en seguros"
@@ -204,7 +204,7 @@ const BuscadorDemandasSeguros = ({ textosFiltrados }) => {
                 )}-${index}`;
 
                 return (
-                  <div
+                  <section
                     key={claveUnica}
                     className={stylesBusqueda.grupoResultado}
                   >
@@ -232,13 +232,13 @@ const BuscadorDemandasSeguros = ({ textosFiltrados }) => {
                         {tipoSeguro}
                       </span>
                     </button>
-                  </div>
+                  </section>
                 );
               })
             )}
-          </div>
+          </section>
         )}
-      </div>
+      </section>
     </section>
   );
 };

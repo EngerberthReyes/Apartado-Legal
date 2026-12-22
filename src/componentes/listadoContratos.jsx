@@ -249,6 +249,9 @@ const ListadoContratos = ({
   const [listadoDeServicios, setListadoDeServicios] = useState(false);
   const [listadoDeSeguros, setListadoDeSeguros] = useState(false);
 
+  const [contratosLocales, setContratosLocales] = useState(
+    datosIniciales ?? [],
+  );
   const [visualizarLocal, setVisualizarLocal] = useState(false);
   const [editarLocal, setEditarLocal] = useState([]);
   const [eliminarLocal, setEliminarLocal] = useState([]);
@@ -257,6 +260,10 @@ const ListadoContratos = ({
   const [weaActivaEliminarLocal, setWeaActivaEliminarLocal] = useState(false);
 
   const timerEliminarRef = useRef(null);
+
+  useEffect(() => {
+    setContratosLocales(datosIniciales ?? []);
+  }, [datosIniciales]);
 
   const esListadoGeneral = !listadoDeServicios && !listadoDeSeguros;
   const mostrarAcciones = Boolean(botones) && !Boolean(contenedorTabla);
@@ -321,7 +328,7 @@ const ListadoContratos = ({
   const elementosFiltrados = useMemo(() => {
     const termino = (textFiltrado ?? "").toLowerCase();
 
-    return (datosIniciales ?? [])
+    return (contratosLocales ?? [])
       .filter(
         (elemento) =>
           coincideFiltroPestana(elemento.id_tipo_contrato) &&
@@ -332,7 +339,7 @@ const ListadoContratos = ({
           ),
       )
       .reverse();
-  }, [datosIniciales, textFiltrado, coincideFiltroPestana]);
+  }, [contratosLocales, textFiltrado, coincideFiltroPestana]);
 
   const hayFilas = elementosFiltrados.length > 0;
 
@@ -366,7 +373,7 @@ const ListadoContratos = ({
   }, [activarVisualizar, activarEditar, salirHover]);
 
   const obtenerContrato = async (id) => {
-    const localMatch = (datosIniciales ?? []).filter(
+    const localMatch = (contratosLocales ?? []).filter(
       (c) =>
         coincideFiltroPestana(c.id_tipo_contrato) &&
         Number(c.id_contrato) === Number(id),
@@ -418,6 +425,10 @@ const ListadoContratos = ({
     } catch (error) {
       console.error("Error al eliminar en API:", error);
     }
+
+    setContratosLocales((prev) =>
+      (prev ?? []).filter((c) => Number(c.id_contrato) !== Number(id)),
+    );
 
     activarEliminar(contrato);
     activarVisualizar(false);
@@ -560,8 +571,8 @@ const ListadoContratos = ({
       />
 
       <section style={ui.wrapper}>
-        <div style={ui.topBar}>
-          <div>
+        <section style={ui.topBar}>
+          <section>
             <h1 style={ui.title}>{tituloLista}</h1>
             <p style={ui.subMeta}>
               {elementosFiltrados.length}{" "}
@@ -570,7 +581,7 @@ const ListadoContratos = ({
                 : "registros encontrados"}{" "}
               · Pulsa Enter para actualizar
             </p>
-          </div>
+          </section>
 
           {buttonText && (
             <button
@@ -581,10 +592,10 @@ const ListadoContratos = ({
               {buttonText}
             </button>
           )}
-        </div>
+        </section>
 
-        <div style={ui.controlsBar}>
-          <div style={ui.leftControls}>
+        <section style={ui.controlsBar}>
+          <section style={ui.leftControls}>
             {mostrarAcciones && (
               <>
                 <button
@@ -614,22 +625,22 @@ const ListadoContratos = ({
             <button type="button" style={ui.btnRefresh} onClick={loadingData}>
               Actualizar
             </button>
-          </div>
+          </section>
 
-          <div style={ui.searchBox}>
+          <section style={ui.searchBox}>
             {listadoDeSeguros ? (
               <BuscadorContratosSeguros textosFiltrados={setTextosFiltrados} />
             ) : (
               <BuscadorContratos textosFiltrados={setTextosFiltrados} />
             )}
-          </div>
-        </div>
+          </section>
+        </section>
 
-        <div style={ui.tableContainer}>
+        <section style={ui.tableContainer}>
           {isLoading && (
-            <div style={ui.loadingBox}>
+            <section style={ui.loadingBox}>
               <LoadingLista />
-            </div>
+            </section>
           )}
 
           <table style={ui.table}>
@@ -668,7 +679,7 @@ const ListadoContratos = ({
 
                         {mostrarAcciones && (
                           <td style={ui.tdActions}>
-                            <div style={ui.actionsGroup}>
+                            <section style={ui.actionsGroup}>
                               <button
                                 type="button"
                                 style={ui.btnEdit}
@@ -697,7 +708,7 @@ const ListadoContratos = ({
                               >
                                 Eliminar
                               </button>
-                            </div>
+                            </section>
                           </td>
                         )}
                       </tr>
@@ -715,7 +726,7 @@ const ListadoContratos = ({
                   )}
             </tbody>
           </table>
-        </div>
+        </section>
       </section>
     </>
   );
