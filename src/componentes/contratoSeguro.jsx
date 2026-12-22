@@ -15,6 +15,16 @@ const METODOS_PAGO_ID = {
   Transferencia: 2,
 };
 
+const VALORES_INICIALES_FORMULARIO = {
+  tipo_empresa: "",
+  firma_representante_legal: "",
+  cantidad_persona: "",
+  id_metodo_pago: "Transferencia",
+  costo: "",
+  fecha_inicio: "",
+  fecha_fin: "",
+};
+
 /* -------------------------------------------------------------------------- */
 /*  Configuración por tipo de seguro                                          */
 /* -------------------------------------------------------------------------- */
@@ -184,12 +194,19 @@ const estiloTextoFirma = {
   wordBreak: "break-word",
 };
 
+const estiloInputNegro = {
+  backgroundColor: "#000000",
+  color: "#ffffff",
+};
+
 /* -------------------------------------------------------------------------- */
 /*  Subcomponentes                                                            */
 /* -------------------------------------------------------------------------- */
-const Clausula = ({ titulo, children }) => (
-  <section className={stylesContrato.sectionParteUno}>
-    <h1 className={stylesContrato.tituloHeader}>{titulo}</h1>
+const Clausula = ({ titulo, children, style }) => (
+  <section className={stylesContrato.sectionParteUno} style={style}>
+    <h1 className={stylesContrato.tituloHeader} style={{ marginBottom: "0" }}>
+      {titulo}
+    </h1>
     {children}
   </section>
 );
@@ -217,7 +234,7 @@ const ContratoSeguro = ({
     reset,
     formState: { errors },
   } = useForm({
-    defaultValues: { tipo_empresa: "", firma_representante_legal: "" },
+    defaultValues: VALORES_INICIALES_FORMULARIO,
   });
 
   const config = SEGUROS[opcionSeguro];
@@ -244,7 +261,7 @@ const ContratoSeguro = ({
   useEffect(() => {
     let cancelado = false;
 
-    reset({ tipo_empresa: "", firma_representante_legal: "" });
+    reset(VALORES_INICIALES_FORMULARIO);
     setSeguros([]);
     setRepresentantes([]);
     setFirmaArchivo(null);
@@ -328,7 +345,7 @@ const ContratoSeguro = ({
     setFirmaPreview(null);
     actualizarVisibilidadContenedor?.(contratoServicioDom, false);
     actualizarVisibilidadContenedor?.(contratoSeguroDom, false);
-    reset();
+    reset(VALORES_INICIALES_FORMULARIO);
     redireccionarNuevoContrato?.();
   };
 
@@ -403,7 +420,10 @@ const ContratoSeguro = ({
         </section>
 
         {/* ---------------------- Identificación de las partes --------------------- */}
-        <Clausula titulo="Identificación de las Partes">
+        <Clausula
+          titulo="Identificación de las Partes"
+          style={{ marginTop: "0" }}
+        >
           <p className={stylesContrato.p}>
             {config.prestadores}:
             <select
@@ -473,18 +493,15 @@ const ContratoSeguro = ({
             {/* Cláusula I */}
             <Clausula titulo={`Cláusula I: ${clausulaI.titulo}`}>
               <p className={stylesContrato.p}>{clausulaI.intro}</p>
-              <ul>
+              <ul style={{ margin: "0" }}>
                 {clausulaI.items.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
               </ul>
               <p className={stylesContrato.p}>
-                {config.aplicaA}
+                {config.aplicaA}{" "}
                 <span
-                  className={stylesContrato.p}
                   style={{
-                    display: "inline-block",
-                    margin: "0 .5rem",
                     ...(!empresaSeleccionada && {
                       color: "red",
                       background: "yellow",
@@ -501,7 +518,7 @@ const ContratoSeguro = ({
             {/* Cláusula II */}
             <Clausula titulo={`Cláusula II: ${clausulaII.titulo}`}>
               <p className={stylesContrato.p}>{clausulaII.intro}</p>
-              <ul>
+              <ul style={{ margin: "0" }}>
                 {clausulaII.items.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
@@ -511,19 +528,25 @@ const ContratoSeguro = ({
             {/* Cláusula III */}
             <Clausula titulo={`Cláusula III: ${clausulaIII.titulo}`}>
               <p className={stylesContrato.p}>
-                {clausulaIII.texto}
+                {clausulaIII.texto}{" "}
                 <input
                   placeholder="Cantidad Máxima de Personas"
                   className={stylesContrato.inputTexto}
+                  style={estiloInputNegro}
                   type="number"
                   min="1"
+                  step="1"
                   {...register("cantidad_persona", {
                     required:
-                      "Introduzca la cantidad de personas para este servicio",
+                      "Introduzca la cantidad de personas para este seguro",
+                    valueAsNumber: true,
                     min: {
                       value: 1,
                       message: "La cantidad debe ser mayor a 0",
                     },
+                    validate: (val) =>
+                      Number.isInteger(val) ||
+                      "Solo se permiten números enteros",
                   })}
                 />
                 .
@@ -541,77 +564,109 @@ const ContratoSeguro = ({
 
             {/* Cláusula V */}
             <Clausula titulo="Cláusula V: Forma de Pago">
-              <p className={stylesContrato.p}>
-                {config.sujetoPago} acuerda realizar los pagos a través
-                <select
-                  className={stylesContrato.opciones}
-                  {...register("id_metodo_pago", { required: true })}
-                >
-                  <option value="Transferencia">Transferencia</option>
-                  <option value="Divisas">Divisas</option>
-                </select>
-                con un costo de
-                <input
-                  min="0"
-                  step="0.01"
-                  className={stylesContrato.inputTexto}
-                  type="number"
-                  placeholder="Costo del Servicio"
-                  {...register("costo", {
-                    required: "Introduzca el costo del servicio",
-                    min: {
-                      value: 0,
-                      message: "El costo no puede ser negativo",
-                    },
-                  })}
-                />
-                $.
-              </p>
-              <ErrorCampo error={errors.costo} />
+              <section
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "1rem",
+                }}
+              >
+                <section className={stylesContrato.p}>
+                  <span>
+                    {config.sujetoPago} acuerda realizar los pagos a través
+                    de{" "}
+                  </span>
+                  <select
+                    className={stylesContrato.opciones}
+                    {...register("id_metodo_pago", {
+                      required: "Seleccione un método de pago",
+                    })}
+                  >
+                    <option value="Transferencia">Transferencia</option>
+                    <option value="Divisas">Divisas</option>
+                  </select>
+                  <ErrorCampo error={errors.id_metodo_pago} />
+                </section>
+
+                <section className={stylesContrato.p}>
+                  <span>con un costo de </span>
+                  <input
+                    min="0"
+                    step="0.01"
+                    className={stylesContrato.inputTexto}
+                    style={estiloInputNegro}
+                    type="number"
+                    placeholder="Costo del Seguro"
+                    {...register("costo", {
+                      required: "Introduzca el costo del seguro",
+                      valueAsNumber: true,
+                      min: {
+                        value: 0,
+                        message: "El costo no puede ser negativo",
+                      },
+                    })}
+                  />{" "}
+                  <span>$</span>
+                  <ErrorCampo error={errors.costo} />
+                </section>
+              </section>
             </Clausula>
 
             {/* Cláusula VI */}
             <Clausula titulo={`Cláusula VI: ${clausulaVI.titulo}`}>
-              <p className={stylesContrato.p}>
-                {clausulaVI.texto}{" "}
-                <input
-                  className={stylesContrato.inputTexto}
-                  type="date"
-                  min={fechaActual}
-                  {...register("fecha_inicio", {
-                    required: "Introduzca la fecha de inicio",
-                    deps: ["fecha_fin"],
-                    validate: (valor) => {
-                      const fin = getValues("fecha_fin");
-                      return (
-                        !fin ||
-                        valor <= fin ||
-                        "La fecha de inicio no puede ser mayor que la fecha de fin"
-                      );
-                    },
-                  })}
-                />{" "}
-                hasta el{" "}
-                <input
-                  className={stylesContrato.inputTexto}
-                  type="date"
-                  min={fechaInicio || fechaActual}
-                  {...register("fecha_fin", {
-                    required: "Introduzca la fecha de fin",
-                    validate: (valor) => {
-                      const inicio = getValues("fecha_inicio");
-                      return (
-                        !inicio ||
-                        valor >= inicio ||
-                        "La fecha de fin no puede ser menor que la fecha de inicio"
-                      );
-                    },
-                  })}
-                />
-                .
-              </p>
-              <ErrorCampo error={errors.fecha_inicio} />
-              <ErrorCampo error={errors.fecha_fin} />
+              <section
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "1rem",
+                }}
+              >
+                <section className={stylesContrato.p}>
+                  <span>{clausulaVI.texto} </span>
+                  <input
+                    className={stylesContrato.inputTexto}
+                    style={estiloInputNegro}
+                    type="date"
+                    min={fechaActual}
+                    {...register("fecha_inicio", {
+                      required: "Introduzca la fecha de inicio",
+                      deps: ["fecha_fin"],
+                      validate: (valor) => {
+                        const fin = getValues("fecha_fin");
+                        return (
+                          !fin ||
+                          valor <= fin ||
+                          "La fecha de inicio no puede ser mayor que la fecha de fin"
+                        );
+                      },
+                    })}
+                  />
+                  <ErrorCampo error={errors.fecha_inicio} />
+                </section>
+
+                <section className={stylesContrato.p}>
+                  <span>hasta el </span>
+                  <input
+                    className={stylesContrato.inputTexto}
+                    style={estiloInputNegro}
+                    type="date"
+                    min={fechaInicio || fechaActual}
+                    {...register("fecha_fin", {
+                      required: "Introduzca la fecha de fin",
+                      validate: (valor) => {
+                        const inicio = getValues("fecha_inicio");
+                        return (
+                          !inicio ||
+                          valor >= inicio ||
+                          "La fecha de fin no puede ser menor que la fecha de inicio"
+                        );
+                      },
+                    })}
+                  />
+                  <span>.</span>
+                  <ErrorCampo error={errors.fecha_fin} />
+                </section>
+              </section>
             </Clausula>
 
             {/* Cláusula VII */}
@@ -709,9 +764,20 @@ const ContratoSeguro = ({
               )}
               <section
                 className={stylesContrato.contenedorFirma}
-                style={{ columnGap: "2rem", wordBreak: "break-all" }}
+                style={{
+                  columnGap: "2rem",
+                  wordBreak: "break-all",
+                  flexDirection: "row-reverse",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
               >
-                <section className={stylesContrato.contenedorFirmaInterno}>
+                <section
+                  className={stylesContrato.contenedorFirmaInterno}
+                  style={{
+                    width: "auto",
+                  }}
+                >
                   <button
                     className={`${stylesContrato.boton} ${stylesContrato.botonHoverVerde}`}
                     style={{ textAlign: "center", width: "14rem" }}
@@ -721,7 +787,12 @@ const ContratoSeguro = ({
                     {enviando ? "Contratando..." : "Contratar Seguro"}
                   </button>
                 </section>
-                <section className={stylesContrato.contenedorFirmaInterno}>
+                <section
+                  className={stylesContrato.contenedorFirmaInterno}
+                  style={{
+                    width: "auto",
+                  }}
+                >
                   <button
                     className={`${stylesContrato.boton} ${stylesContrato.botonHoverRojo}`}
                     style={{ textAlign: "center", width: "14rem" }}

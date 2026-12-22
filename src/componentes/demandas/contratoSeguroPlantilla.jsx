@@ -263,7 +263,11 @@ const ContratoSeguroPlantilla = ({
                 Los resultados que se esperan del seguro de atención funeraria
                 son:
               </p>
-              <ul>
+              <ul
+                style={{
+                  margin: "0",
+                }}
+              >
                 <li>
                   Calidad en la preparación: El seguro funerario se compromete a
                   proporcionar una preparación de alta calidad para los restos
@@ -316,11 +320,13 @@ const ContratoSeguroPlantilla = ({
           <h2 className={stylesContrato.tituloHeader}>
             Cláusula V: Forma de Pago
           </h2>
-          <p className={stylesContrato.p} style={{ wordBreak: "break-word" }}>
-            El contrato acuerda realizar los pagos a través de{" "}
-            {contratoPrincipal.tipo_pago || "medio no especificado"} con un
-            costo de ${contratoPrincipal.costo ?? "0"}.
-          </p>
+          <section>
+            <p className={stylesContrato.p} style={{ wordBreak: "break-word" }}>
+              El contrato acuerda realizar los pagos a través de{" "}
+              {contratoPrincipal.tipo_pago || "medio no especificado"} con un
+              costo de ${contratoPrincipal.costo ?? "0"}.
+            </p>
+          </section>
         </section>
 
         <section className={stylesContrato.sectionParteUno}>

@@ -129,10 +129,15 @@ const estiloTextoFirma = {
   overflowWrap: "anywhere",
 };
 
+const estiloInputNegro = {
+  backgroundColor: "#000000",
+  color: "#ffffff",
+};
+
 /* -------------------------------------------------------------------------- */
 /*  Subcomponentes                                                            */
 /* -------------------------------------------------------------------------- */
-const Clausula = ({ titulo, children }) => (
+const Clausula = ({ titulo, children, style }) => (
   <section
     className={stylesContrato.sectionParteUno}
     style={{
@@ -140,9 +145,12 @@ const Clausula = ({ titulo, children }) => (
       minWidth: 0,
       maxWidth: "100%",
       overflowWrap: "anywhere",
+      ...style,
     }}
   >
-    <h2 className={stylesContrato.tituloHeader}>{titulo}</h2>
+    <h2 className={stylesContrato.tituloHeader} style={{ marginBottom: "0" }}>
+      {titulo}
+    </h2>
     {children}
   </section>
 );
@@ -378,7 +386,10 @@ const DemandaServicio = ({
           </h1>
         </section>
 
-        <Clausula titulo="Identificación de las Partes">
+        <Clausula
+          titulo="Identificación de las Partes"
+          style={{ marginTop: "0" }}
+        >
           <p className={stylesContrato.p}>
             {config.prestadores}:
             <select
@@ -430,18 +441,21 @@ const DemandaServicio = ({
           <>
             <Clausula titulo="Cláusula I: Hechos y Motivos de la Demanda">
               <p className={stylesContrato.p}>{clausulaI.intro}</p>
-              <ul style={{ overflowWrap: "anywhere", paddingLeft: "1.25rem" }}>
+              <ul
+                style={{
+                  margin: "0",
+                  overflowWrap: "anywhere",
+                  paddingLeft: "1.25rem",
+                }}
+              >
                 {clausulaI.items.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
               </ul>
               <p className={stylesContrato.p}>
-                {config.aplicaA}
+                {config.aplicaA}{" "}
                 <span
-                  className={stylesContrato.p}
                   style={{
-                    display: "inline-block",
-                    margin: "0 0.5rem",
                     ...(!empresaSeleccionada && {
                       color: "red",
                       background: "yellow",
@@ -457,7 +471,13 @@ const DemandaServicio = ({
 
             <Clausula titulo="Cláusula II: Alcance y Pretensiones Esperadas">
               <p className={stylesContrato.p}>{clausulaII.intro}</p>
-              <ul style={{ overflowWrap: "anywhere", paddingLeft: "1.25rem" }}>
+              <ul
+                style={{
+                  margin: "0",
+                  overflowWrap: "anywhere",
+                  paddingLeft: "1.25rem",
+                }}
+              >
                 {clausulaII.items.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
@@ -466,10 +486,11 @@ const DemandaServicio = ({
 
             <Clausula titulo="Cláusula III: Capacidad Máxima de Personas en el Servicio">
               <p className={stylesContrato.p}>
-                {config.clausulaIII}
+                {config.clausulaIII}{" "}
                 <input
                   placeholder="Cantidad Máxima de Personas"
                   className={stylesContrato.inputTexto}
+                  style={estiloInputNegro}
                   type="number"
                   min="1"
                   step="1"
@@ -498,77 +519,104 @@ const DemandaServicio = ({
             </Clausula>
 
             <Clausula titulo="Cláusula V: Monto y Forma de Pago">
-              <p className={stylesContrato.p}>
-                El Servicio contempla pagos registrados mediante
-                <select
-                  className={stylesContrato.opciones}
-                  {...register("id_metodo_pago", { required: true })}
-                >
-                  <option value="Transferencia">Transferencia</option>
-                  <option value="Divisas">Divisas</option>
-                </select>
-                por un monto de
-                <input
-                  min="0"
-                  step="0.01"
-                  className={stylesContrato.inputTexto}
-                  type="number"
-                  placeholder="Monto Reclamado"
-                  {...register("costo", {
-                    required: "Introduzca el monto del servicio",
-                    min: {
-                      value: 0,
-                      message: "El monto no puede ser negativo",
-                    },
-                  })}
-                />
-                $.
-              </p>
-              <ErrorCampo error={errors.costo} />
+              <section
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "1rem",
+                }}
+              >
+                <section className={stylesContrato.p}>
+                  <span>El Servicio contempla pagos registrados mediante </span>
+                  <select
+                    className={stylesContrato.opciones}
+                    {...register("id_metodo_pago", { required: true })}
+                  >
+                    <option value="Transferencia">Transferencia</option>
+                    <option value="Divisas">Divisas</option>
+                  </select>
+                </section>
+
+                <section className={stylesContrato.p}>
+                  <span>por un monto de </span>
+                  <input
+                    min="0"
+                    step="0.01"
+                    className={stylesContrato.inputTexto}
+                    style={estiloInputNegro}
+                    type="number"
+                    placeholder="Monto Reclamado"
+                    {...register("costo", {
+                      required: "Introduzca el monto del servicio",
+                      min: {
+                        value: 0,
+                        message: "El monto no puede ser negativo",
+                      },
+                    })}
+                  />{" "}
+                  <span>$</span>
+                  <ErrorCampo error={errors.costo} />
+                </section>
+              </section>
             </Clausula>
 
             <Clausula titulo="Cláusula VI: Vigencia del Servicio Reclamado">
-              <p className={stylesContrato.p}>
-                Este reclamo sobre {opcionServicio} corresponde al período desde
-                el{" "}
-                <input
-                  className={stylesContrato.inputTexto}
-                  type="date"
-                  min={fechaActual}
-                  {...register("fecha_inicio", {
-                    required: "Introduzca la fecha de inicio",
-                    deps: ["fecha_fin"],
-                    validate: (valor) => {
-                      const fin = getValues("fecha_fin");
-                      return (
-                        !fin ||
-                        valor <= fin ||
-                        "La fecha de inicio no puede ser mayor que la fecha de fin"
-                      );
-                    },
-                  })}
-                />{" "}
-                hasta el{" "}
-                <input
-                  className={stylesContrato.inputTexto}
-                  type="date"
-                  min={fechaInicio || fechaActual}
-                  {...register("fecha_fin", {
-                    required: "Introduzca la fecha de fin",
-                    validate: (valor) => {
-                      const inicio = getValues("fecha_inicio");
-                      return (
-                        !inicio ||
-                        valor >= inicio ||
-                        "La fecha de fin no puede ser menor que la fecha de inicio"
-                      );
-                    },
-                  })}
-                />
-                .
-              </p>
-              <ErrorCampo error={errors.fecha_inicio} />
-              <ErrorCampo error={errors.fecha_fin} />
+              <section
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "1rem",
+                }}
+              >
+                <section className={stylesContrato.p}>
+                  <span>
+                    Este reclamo sobre {opcionServicio} corresponde al período
+                    desde el{" "}
+                  </span>
+                  <input
+                    className={stylesContrato.inputTexto}
+                    style={estiloInputNegro}
+                    type="date"
+                    min={fechaActual}
+                    {...register("fecha_inicio", {
+                      required: "Introduzca la fecha de inicio",
+                      deps: ["fecha_fin"],
+                      validate: (valor) => {
+                        const fin = getValues("fecha_fin");
+                        return (
+                          !fin ||
+                          valor <= fin ||
+                          "La fecha de inicio no puede ser mayor que la fecha de fin"
+                        );
+                      },
+                    })}
+                  />
+                  <ErrorCampo error={errors.fecha_inicio} />
+                </section>
+
+                <section className={stylesContrato.p}>
+                  <span>hasta el </span>
+                  <input
+                    className={stylesContrato.inputTexto}
+                    style={estiloInputNegro}
+                    type="date"
+                    min={fechaInicio || fechaActual}
+                    {...register("fecha_fin", {
+                      required: "Introduzca la fecha de fin",
+                      validate: (valor) => {
+                        const inicio = getValues("fecha_inicio");
+                        return (
+                          !inicio ||
+                          valor >= inicio ||
+                          "La fecha de fin no puede ser menor que la fecha de inicio"
+                        );
+                      },
+                    })}
+                  />
+                  <span>.</span>
+                  <ErrorCampo error={errors.fecha_fin} />
+                </section>
+              </section>
             </Clausula>
 
             <Clausula titulo={`Cláusula VII: ${config.tituloIncumplimiento}`}>
@@ -666,11 +714,9 @@ const DemandaServicio = ({
             <section
               className={stylesContrato.sectionParteUno}
               style={{
-                marginTop: "1.5rem",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: "1rem",
+                marginTop: "2rem",
+                display: "grid",
+                placeItems: "center",
                 maxWidth: "100%",
                 minWidth: 0,
               }}
@@ -681,21 +727,22 @@ const DemandaServicio = ({
               <section
                 className={stylesContrato.contenedorFirma}
                 style={{
-                  display: "flex",
-                  flexWrap: "wrap",
+                  columnGap: "2rem",
+                  wordBreak: "break-all",
+                  flexDirection: "row-reverse",
+                  alignItems: "center",
                   justifyContent: "center",
-                  gap: "1rem 2rem",
                   maxWidth: "100%",
                   minWidth: 0,
                 }}
               >
                 <section
                   className={stylesContrato.contenedorFirmaInterno}
-                  style={{ minWidth: 0, maxWidth: "14rem", flex: "1 1 12rem" }}
+                  style={{ width: "auto" }}
                 >
                   <button
                     className={`${stylesContrato.boton} ${stylesContrato.botonHoverVerde}`}
-                    style={{ textAlign: "center", width: "100%" }}
+                    style={{ textAlign: "center", width: "14rem" }}
                     type="submit"
                     disabled={enviando}
                   >
@@ -704,11 +751,11 @@ const DemandaServicio = ({
                 </section>
                 <section
                   className={stylesContrato.contenedorFirmaInterno}
-                  style={{ minWidth: 0, maxWidth: "14rem", flex: "1 1 12rem" }}
+                  style={{ width: "auto" }}
                 >
                   <button
                     className={`${stylesContrato.boton} ${stylesContrato.botonHoverRojo}`}
-                    style={{ textAlign: "center", width: "100%" }}
+                    style={{ textAlign: "center", width: "14rem" }}
                     type="button"
                     onClick={cancelar}
                     disabled={enviando}
