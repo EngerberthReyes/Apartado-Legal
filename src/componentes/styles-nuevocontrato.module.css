@@ -166,25 +166,20 @@
 }
 
 .contenedorFirma {
-  box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  margin-top: 1rem;
   gap: 1rem;
   width: 100%;
-  max-width: 100%;
-  min-width: 0;
 }
 
 .contenedorFirmaInterno {
-  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
+  row-gap: 0.75rem;
+  align-items: center;
 }
 
 .contenedorFormulario {
@@ -225,8 +220,6 @@
 .input,
 .inputTexto {
   box-sizing: border-box;
-  width: 100%;
-  max-width: 100%;
   min-width: 0;
   min-height: 2.7rem;
   padding: 0.65rem 0.9rem;
@@ -329,7 +322,9 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 12px;
   padding: 0.6rem 0.9rem;
   overflow-wrap: anywhere;

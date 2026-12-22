@@ -1,12 +1,5 @@
 import { NextResponse } from "next/server";
-import { ejecutarConsulta } from "@/libs/db.js";
-
-const extraerFilas = (resultado) =>
-  Array.isArray(resultado)
-    ? Array.isArray(resultado[0])
-      ? resultado[0]
-      : resultado
-    : [];
+import { conexion } from "@/libs/db.js";
 
 export const GET = async () => {
   try {
@@ -44,7 +37,7 @@ WHERE
     tc.id_tipo_contrato <= 6;
 `;
 
-    const resultado = await ejecutarConsulta(consulta);
+    const resultado = await conexion.query(consulta);
 
     return NextResponse.json(resultado);
   } catch (error) {
@@ -58,143 +51,161 @@ WHERE
 
 export const POST = async (request) => {
   try {
-    const antiInyeccioneSql = (valor) => {
-      if (typeof valor !== "string") return "";
-      return valor.replace(/[<>;():{}'"`=]/g, "").replace(/[\W]+/g, " ");
-    };
-
     const requestBody = await request.json();
-
-    let { tipo_empresa, id_metodo_pago, tipo_contrato } = requestBody;
-
-    tipo_empresa = antiInyeccioneSql(tipo_empresa);
-
-    const queryEmpresa = `
-            SELECT  
-                id_empresa
-            FROM  
-                ctss_empresas
-            WHERE razon_social = ?;
-        `;
-    const resultEmpresa = await ejecutarConsulta(queryEmpresa, [
-      requestBody.tipo_empresa,
-    ]);
-    const filasEmpresa = extraerFilas(resultEmpresa);
-
-    if (!filasEmpresa.length) {
-      return NextResponse.json(
-        { error: "No se encontró la empresa indicada." },
-        { status: 404 },
-      );
-    }
-
-    const id_empresa = filasEmpresa[0].id_empresa;
-
-    const queryMetodoPago = `
-            SELECT  
-                id_metodo_pago
-            FROM  
-                ctss_metodos_pagos
-            WHERE tipo_pago = ?;
-        `;
-    const resultMetodoPago = await ejecutarConsulta(queryMetodoPago, [
+    const {
+      tipo_empresa,
+      firma_representante_legal,
+      cantidad_persona,
       id_metodo_pago,
-    ]);
-    const filasMetodoPago = extraerFilas(resultMetodoPago);
+      costo,
+      fecha_inicio,
+      fecha_fin,
+      firma_paquete_turistico,
+      tipo_contrato,
+    } = requestBody;
 
-    if (!filasMetodoPago.length) {
+    if (!tipo_empresa) {
       return NextResponse.json(
-        { error: "No se encontró el método de pago indicado." },
-        { status: 404 },
+        { error: "Debe seleccionar una empresa." },
+        { status: 400 },
       );
     }
 
-    id_metodo_pago = filasMetodoPago[0].id_metodo_pago;
-
-    let id_tipo_contrato = null;
-
-    if (tipo_contrato) {
-      const busquedaServicio = await ejecutarConsulta(
-        "SELECT tser.id_tipo_contrato FROM ctss_tipos_contratos AS tser WHERE tser.tipo_contrato = ?",
-        [tipo_contrato],
-      );
-      const filasServicio = extraerFilas(busquedaServicio);
-
-      if (filasServicio.length > 0) {
-        id_tipo_contrato = filasServicio[0].id_tipo_contrato;
-      }
-    }
-
-    const queryInsertPaquetesTuristicos = await ejecutarConsulta(
-      "INSERT INTO ctss_paquetes_turisticos (id_paquete_turistico, cantidad_persona, costo, fecha_inicio, fecha_fin) VALUES (?, ?, ?, ?, ?);",
-      [
-        null,
-        Number(requestBody.cantidad_persona),
-        Number(requestBody.costo),
-        requestBody.fecha_inicio,
-        requestBody.fecha_fin,
-      ],
+    // 1. Buscar id_empresa por razón social
+    const resultEmpresa = await conexion.query(
+      "SELECT id_empresa FROM ctss_empresas WHERE razon_social = ?;",
+      [tipo_empresa],
     );
 
-    const id_paquete_turistico = queryInsertPaquetesTuristicos.insertId;
+    if (!resultEmpresa?.length) {
+      return NextResponse.json(
+        { error: "No se encontró la empresa seleccionada." },
+        { status: 404 },
+      );
+    }
+    const id_empresa = resultEmpresa[0].id_empresa;
 
-    const queryRepresentanteLegal = `
-            SELECT r.id_representante_legal, r.firma_representante_legal, te.categoria_empresa, e.razon_social
-            FROM ctss_representantes_legales r
-            JOIN ctss_personas p ON r.id_persona = p.id_persona
-            JOIN ctss_empresas e ON r.id_empresa = e.id_empresa
-            JOIN ctss_tipos_de_empresas as te ON e.id_tipo_empresa = te.id_tipo_empresa
-            WHERE e.id_empresa = ? OR te.categoria_empresa = ?;
-        `;
-    const categoriaBusqueda =
+    // 2. Resolver id_metodo_pago (soporta ID numérico o nombre del método)
+    let idMetodoPagoFinal = Number(id_metodo_pago);
+    if (Number.isNaN(idMetodoPagoFinal)) {
+      const resultMetodoPago = await conexion.query(
+        "SELECT id_metodo_pago FROM ctss_metodos_pagos WHERE tipo_pago = ?;",
+        [id_metodo_pago],
+      );
+      if (!resultMetodoPago?.length) {
+        return NextResponse.json(
+          { error: "Método de pago no válido." },
+          { status: 404 },
+        );
+      }
+      idMetodoPagoFinal = resultMetodoPago[0].id_metodo_pago;
+    }
+
+    // 3. Normalizar tipo_contrato y buscar id_tipo_contrato
+    const tipoContratoNormalizado =
       tipo_contrato === "Restaurante (Alimentacion)"
         ? "Alimentación"
         : tipo_contrato;
 
-    const representanteLegal = await ejecutarConsulta(queryRepresentanteLegal, [
-      id_empresa,
-      categoriaBusqueda,
-    ]);
-    const filasRepresentante = extraerFilas(representanteLegal);
+    const busquedaServicio = await conexion.query(
+      "SELECT id_tipo_contrato FROM ctss_tipos_contratos WHERE tipo_contrato = ?;",
+      [tipoContratoNormalizado],
+    );
 
-    if (!filasRepresentante.length) {
+    if (!busquedaServicio?.length) {
       return NextResponse.json(
-        { error: "No se encontró representante legal asociado." },
+        { error: "Tipo de contrato no encontrado." },
         { status: 404 },
       );
     }
+    const id_tipo_contrato = busquedaServicio[0].id_tipo_contrato;
 
-    const id_representante_legal = filasRepresentante[0].id_representante_legal;
+    // 4. Insertar paquete turístico y obtener su ID generado
+    const queryInsertPaquetesTuristicos = await conexion.query(
+      "INSERT INTO ctss_paquetes_turisticos (cantidad_persona, costo, fecha_inicio, fecha_fin) VALUES (?, ?, ?, ?);",
+      [Number(cantidad_persona), Number(costo), fecha_inicio, fecha_fin],
+    );
 
-    const queryCurdate = await ejecutarConsulta("SELECT curdate();");
-    const filasCurdate = extraerFilas(queryCurdate);
-    const fecha_firma_contrato =
-      filasCurdate[0]?.["curdate()"] ?? new Date().toISOString().slice(0, 10);
+    const id_paquete_turistico = queryInsertPaquetesTuristicos.insertId;
+
+    // 5. Buscar representante legal (priorizando la empresa seleccionada si aplica)
+    let id_representante_legal = null;
+
+    if (firma_representante_legal) {
+      const repPorNombre = await conexion.query(
+        `
+        SELECT r.id_representante_legal
+        FROM ctss_representantes_legales r
+        JOIN ctss_personas p ON r.id_persona = p.id_persona
+        WHERE r.id_empresa = ?
+          AND CONCAT(p.nombre, ' ', p.apellido) = ?
+        LIMIT 1;
+        `,
+        [id_empresa, firma_representante_legal],
+      );
+      if (repPorNombre?.length) {
+        id_representante_legal = repPorNombre[0].id_representante_legal;
+      }
+    }
+
+    if (!id_representante_legal) {
+      const representanteLegal = await conexion.query(
+        `
+        SELECT r.id_representante_legal
+        FROM ctss_representantes_legales r
+        JOIN ctss_personas p ON r.id_persona = p.id_persona
+        JOIN ctss_empresas e ON r.id_empresa = e.id_empresa
+        JOIN ctss_tipos_de_empresas AS te ON e.id_tipo_empresa = te.id_tipo_empresa
+        JOIN ctss_tipos_personas tp ON p.id_tipo_persona = tp.id_tipo_persona
+        WHERE tp.tipo_persona = 'Jurídica' AND te.categoria_empresa = ?
+        LIMIT 1;
+        `,
+        [tipoContratoNormalizado],
+      );
+
+      if (!representanteLegal?.length) {
+        return NextResponse.json(
+          {
+            error: "No se encontró un representante legal para este contrato.",
+          },
+          { status: 404 },
+        );
+      }
+      id_representante_legal = representanteLegal[0].id_representante_legal;
+    }
+
+    // 6. Obtener fecha actual e insertar en ctss_contratos
+    const queryCurdate = await conexion.query("SELECT CURDATE() AS fecha;");
+    const fecha_firma_contrato = queryCurdate[0].fecha;
 
     const queryInsertContratos = `
-            INSERT INTO ctss_contratos
-            (id_contrato, id_empresa, id_paquete_turistico, id_representante_legal, id_metodo_pago, firma_paquete_turistico, fecha_firma_contrato, id_tipo_contrato)   
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?);
-        `;
+      INSERT INTO ctss_contratos
+      (id_empresa, id_paquete_turistico, id_representante_legal, id_metodo_pago, firma_paquete_turistico, fecha_firma_contrato, id_tipo_contrato)
+      VALUES (?, ?, ?, ?, ?, ?, ?);
+    `;
 
-    const resultInsertContratos = await ejecutarConsulta(queryInsertContratos, [
-      requestBody.id_contrato ?? null,
+    const resultInsertContratos = await conexion.query(queryInsertContratos, [
       id_empresa,
       id_paquete_turistico,
       id_representante_legal,
-      id_metodo_pago,
-      requestBody.firma_paquete_turistico,
+      idMetodoPagoFinal,
+      firma_paquete_turistico,
       fecha_firma_contrato,
       id_tipo_contrato,
     ]);
 
     return NextResponse.json({
-      ...resultInsertContratos,
-      id_paquete_turistico,
-      totalAffectedRows: resultInsertContratos.affectedRows,
+      ok: true,
+      id_contrato: resultInsertContratos.insertId,
+      affectedRows: resultInsertContratos.affectedRows,
     });
   } catch (error) {
     console.error("Error al insertar datos en la base de datos:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json(
+      {
+        error: error.message || "Error al insertar datos en la base de datos.",
+      },
+      { status: 500 },
+    );
   }
 };

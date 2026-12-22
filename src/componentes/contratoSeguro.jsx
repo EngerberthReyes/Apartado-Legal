@@ -708,8 +708,8 @@ const ContratoSeguro = ({
                     src={firmaPreview}
                     alt={firmaArchivo?.name ?? "Firma de Paquetes Turísticos"}
                     title={firmaArchivo?.name ?? "Firma de Paquetes Turísticos"}
-                    width={350}
-                    height={350}
+                    width={250}
+                    height={250}
                     unoptimized
                     style={estiloFirma}
                   />

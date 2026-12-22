@@ -9,6 +9,8 @@ import ContenedorContratos from "@/componentes/contenedorDeContratos.jsx";
 import ListadoContratos from "@/componentes/listadoContratos.jsx";
 import Link from "next/link";
 
+const CONTRATOS_ESTATICOS = [];
+
 const formatearFecha = (fechaIso) => {
   if (!fechaIso) return fechaIso;
   const fechaSinHora = String(fechaIso).split("T")[0];

@@ -217,6 +217,10 @@
   font-size: 0.88rem;
   font-weight: 600;
   color: #ffffff;
+  background: transparent;
+  width: 100%;
+  text-align: left;
+  border: none;
 }
 
 @media screen and (max-width: 640px) {

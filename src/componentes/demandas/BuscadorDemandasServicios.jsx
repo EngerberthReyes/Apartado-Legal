@@ -7,7 +7,7 @@ import stylesBusqueda from "./style-busqueda.module.css";
 const fetcher = async (url) => {
   const response = await fetch(url);
   if (!response.ok) {
-    throw new Error("Error al cargar las demandas");
+    throw new Error("Error al cargar las demandas de servicios");
   }
   return response.json();
 };
@@ -20,7 +20,18 @@ const normalizarTexto = (texto) =>
     .toLowerCase()
     .trim();
 
-const BuscadorDemandas = ({ textosFiltrados }) => {
+const esDemandaServicio = (item) => {
+  const tipo = Number(item?.id_tipo_contrato);
+  return Number.isFinite(tipo) && tipo >= 1 && tipo <= 3;
+};
+
+const obtenerServicioDemandado = (item) =>
+  item?.servicio_demandado ?? item?.razon_social ?? "";
+
+const obtenerTipoServicioDemandado = (item) =>
+  item?.tipo_de_servicio_demandado ?? item?.tipo_contrato ?? "";
+
+const BuscadorDemandasServicios = ({ textosFiltrados }) => {
   const [valor, setValor] = useState("");
   const [mostrarContenido, setMostrarContenido] = useState(false);
 
@@ -92,15 +103,26 @@ const BuscadorDemandas = ({ textosFiltrados }) => {
         : [];
 
     const termino = normalizarTexto(valor);
+    const vistos = new Set();
 
-    return listaDemandas.filter((item) => {
-      if (!termino) return true;
+    return listaDemandas
+      .filter((item) => {
+        if (!esDemandaServicio(item)) return false;
+        if (!termino) return true;
 
-      return (
-        normalizarTexto(item?.servicio_demandado).includes(termino) ||
-        normalizarTexto(item?.tipo_de_servicio_demandado).includes(termino)
-      );
-    });
+        return (
+          normalizarTexto(obtenerServicioDemandado(item)).includes(termino) ||
+          normalizarTexto(obtenerTipoServicioDemandado(item)).includes(termino)
+        );
+      })
+      .filter((item) => {
+        const claveDedupe = `${normalizarTexto(
+          obtenerServicioDemandado(item),
+        )}|${normalizarTexto(obtenerTipoServicioDemandado(item))}`;
+        if (vistos.has(claveDedupe)) return false;
+        vistos.add(claveDedupe);
+        return true;
+      });
   }, [data, valor]);
 
   return (
@@ -109,21 +131,21 @@ const BuscadorDemandas = ({ textosFiltrados }) => {
       className={`contenedor-principal ${stylesBusqueda.contenedorPrincipal}`}
     >
       <label
-        htmlFor="input-buscador-demandas"
+        htmlFor="input-buscador-demandas-servicios"
         className={stylesBusqueda.etiqueta}
       >
-        Buscador de Demandas
+        Buscador de Demandas en Servicios
       </label>
 
       <div className={stylesBusqueda.campoWrapper}>
         <input
-          id="input-buscador-demandas"
+          id="input-buscador-demandas-servicios"
           ref={inputRef}
           type="text"
           className={`buscador ${stylesBusqueda.buscador} ${
             mostrarContenido ? stylesBusqueda.buscadorAbierto : ""
           }`}
-          placeholder="Nombre o tipo de servicio demandado"
+          placeholder="Ej.: Razón social o tipo de servicio demandado"
           value={valor}
           onChange={manejadorInput}
           onKeyDown={teclaPresionada}
@@ -150,33 +172,39 @@ const BuscadorDemandas = ({ textosFiltrados }) => {
           <div
             className={`container ${stylesBusqueda.container} ${stylesBusqueda.containerAbierto}`}
             role="listbox"
-            aria-label="Resultados de búsqueda de demandas"
+            aria-label="Resultados de búsqueda de demandas en servicios"
           >
             {isLoading && !data ? (
               <p className={stylesBusqueda.estadoMensaje}>
-                Cargando demandas...
+                Cargando demandas de servicios...
               </p>
             ) : error ? (
               <p className={stylesBusqueda.estadoMensaje}>
-                Error al cargar los resultados.
+                Error al cargar las demandas de servicios.
               </p>
             ) : elementosFiltrados.length === 0 ? (
               <p className={stylesBusqueda.estadoMensaje}>Sin resultados</p>
             ) : (
               elementosFiltrados.map((item, index) => {
                 const servicio =
-                  item?.servicio_demandado ?? "Sin servicio demandado";
+                  obtenerServicioDemandado(item) || "Sin servicio demandado";
                 const tipoServicio =
-                  item?.tipo_de_servicio_demandado ??
+                  obtenerTipoServicioDemandado(item) ||
                   "Sin tipo de servicio demandado";
+                const idRegistro = item?.id_demanda ?? item?.id ?? "demanda";
+                const claveUnica = `${idRegistro}-${normalizarTexto(
+                  servicio,
+                )}-${index}`;
 
                 return (
                   <div
-                    key={item?.id ?? `demanda-${index}`}
+                    key={claveUnica}
                     className={stylesBusqueda.grupoResultado}
                   >
                     <button
                       type="button"
+                      role="option"
+                      aria-selected={valor === servicio}
                       className={`${stylesBusqueda.elemento} ${stylesBusqueda.elementoEncontrado}`}
                       onClick={() => seleccionarSugerencia(servicio)}
                     >
@@ -185,6 +213,8 @@ const BuscadorDemandas = ({ textosFiltrados }) => {
 
                     <button
                       type="button"
+                      role="option"
+                      aria-selected={valor === tipoServicio}
                       className={stylesBusqueda.subElemento}
                       onClick={() => seleccionarSugerencia(tipoServicio)}
                     >
@@ -206,4 +236,4 @@ const BuscadorDemandas = ({ textosFiltrados }) => {
   );
 };
 
-export default BuscadorDemandas;
+export default BuscadorDemandasServicios;

@@ -3,11 +3,12 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import Link from "next/link";
 import axios from "axios";
 import styles from "./styles-index.module.css";
 import ContenedorContratos from "@/componentes/demandas/contenedorDeContratos.jsx";
 import ListadoDemandas from "@/componentes/demandas/listadoDemandas.jsx";
-import Link from "next/link";
+import ListadoSeguros from "@/componentes/demandas/listadoSeguros.jsx";
 
 const formatearFecha = (fecha) => {
   if (!fecha) return fecha;
@@ -46,11 +47,12 @@ const extraerListaApi = (payload) => {
 
 const Index = () => {
   const router = useRouter();
-  const timeoutRef = useRef(null);
+  const mountedRef = useRef(true);
 
   const [tipoContratoActivo, setTipoContratoActivo] =
     useState("Tipo de Contrato");
   const [expandido, setExpandido] = useState(false);
+  const [vistaActiva, setVistaActiva] = useState(null);
 
   const [visualizar, setVisualizar] = useState(false);
   const [editar, setEditar] = useState([]);
@@ -72,7 +74,34 @@ const Index = () => {
     setWeaActivaEliminar(false);
   }, []);
 
-  const redireccionarDemandas = useCallback(() => {
+  const cambiarVista = useCallback(
+    (nuevaVista) => {
+      limpiarNotificaciones();
+      setTextosFiltrados("");
+      setVistaActiva(
+        nuevaVista === "servicios" || nuevaVista === "seguros"
+          ? nuevaVista
+          : null,
+      );
+    },
+    [limpiarNotificaciones],
+  );
+
+  const setListadoDeServicios = useCallback(
+    (activo) => {
+      cambiarVista(activo ? "servicios" : null);
+    },
+    [cambiarVista],
+  );
+
+  const setListadoDeSeguros = useCallback(
+    (activo) => {
+      cambiarVista(activo ? "seguros" : null);
+    },
+    [cambiarVista],
+  );
+
+  const redireccionarContratos = useCallback(() => {
     router.push("/");
   }, [router]);
 
@@ -91,37 +120,37 @@ const Index = () => {
         const response = await axios.get("/API/ctss_demandas");
         const rawData = extraerListaApi(response.data);
 
+        if (!mountedRef.current) return;
         setDemandasApi(rawData);
         setDatosIniciales(normalizarDemandas(rawData));
         setBotones(true);
       } catch (error) {
         console.error("Error al cargar demandas:", error);
+        if (!mountedRef.current) return;
         if (!esRecarga) {
           setDemandasApi([]);
           setDatosIniciales([]);
         }
         setBotones(true);
       } finally {
+        if (!mountedRef.current) return;
         limpiarNotificaciones();
         setIsLoading(false);
-        if (timeoutRef.current) {
-          clearTimeout(timeoutRef.current);
-        }
-        timeoutRef.current = setTimeout(() => {
-          setEliminar([]);
-          setEspecialActivo(false);
-        }, 2000);
+        setEspecialActivo(false);
       }
     },
     [limpiarNotificaciones],
   );
 
+  const recargarDatos = useCallback(() => {
+    loadingData(true);
+  }, [loadingData]);
+
   useEffect(() => {
+    mountedRef.current = true;
     loadingData(false);
     return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
+      mountedRef.current = false;
     };
   }, [loadingData]);
 
@@ -129,6 +158,34 @@ const Index = () => {
     () => (expandido ? "Crear Demanda" : "Ampliar Sección"),
     [expandido],
   );
+
+  const propsListadoComunes = {
+    setVisualizar,
+    setEditar,
+    setWeaActiva,
+    setWeaActivaEditar,
+    setWeaActivaEliminar,
+    visualizar,
+    editar,
+    setEliminar,
+    setTextosFiltrados,
+    textFiltrado,
+    weaActiva,
+    weaActivaEditar,
+    weaActivaEliminar,
+    especialActivo,
+    loadingData: recargarDatos,
+    datosIniciales,
+    isLoading,
+    botones,
+    eliminar,
+    redireccionarNuevoContrato,
+    buttonText,
+    vistaActiva,
+    onCambiarVista: cambiarVista,
+    setListadoDeServicios,
+    setListadoDeSeguros,
+  };
 
   return (
     <section
@@ -146,7 +203,7 @@ const Index = () => {
           <section className={styles.marcaBadge}>
             <Link
               href="/"
-              title="Contratos"
+              title="Contratos a Servicios y Seguros"
               style={{ display: "inline-block" }}
             >
               <Image
@@ -173,7 +230,7 @@ const Index = () => {
               <button
                 type="button"
                 className={styles.dropdown__link}
-                onClick={redireccionarDemandas}
+                onClick={redireccionarContratos}
               >
                 <Image
                   width={20}
@@ -206,38 +263,20 @@ const Index = () => {
           }`}
         >
           <ContenedorContratos
-            loadingData={() => loadingData(true)}
+            loadingData={recargarDatos}
             onData={setTipoContratoActivo}
-            redireccionarDemandas={redireccionarDemandas}
+            redireccionarDemandas={redireccionarContratos}
             redireccionarNuevoContrato={redireccionarNuevoContrato}
             tipoContratoActivo={tipoContratoActivo}
             visible={!expandido}
           />
 
           <section className={styles.contenedorInformacion}>
-            <ListadoDemandas
-              setVisualizar={setVisualizar}
-              setEditar={setEditar}
-              setWeaActiva={setWeaActiva}
-              setWeaActivaEditar={setWeaActivaEditar}
-              setWeaActivaEliminar={setWeaActivaEliminar}
-              visualizar={visualizar}
-              editar={editar}
-              setEliminar={setEliminar}
-              setTextosFiltrados={setTextosFiltrados}
-              textFiltrado={textFiltrado}
-              weaActiva={weaActiva}
-              weaActivaEditar={weaActivaEditar}
-              weaActivaEliminar={weaActivaEliminar}
-              especialActivo={especialActivo}
-              loadingData={() => loadingData(true)}
-              datosIniciales={datosIniciales}
-              isLoading={isLoading}
-              botones={botones}
-              eliminar={eliminar}
-              redireccionarNuevoContrato={redireccionarNuevoContrato}
-              buttonText={buttonText}
-            />
+            {vistaActiva === "seguros" ? (
+              <ListadoSeguros {...propsListadoComunes} />
+            ) : (
+              <ListadoDemandas {...propsListadoComunes} />
+            )}
           </section>
         </section>
       </main>

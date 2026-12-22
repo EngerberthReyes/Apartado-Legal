@@ -667,4 +667,4 @@ const ListadoSeguros = ({
   );
 };
 
-export { ListadoSeguros };
+export default ListadoSeguros;

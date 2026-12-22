@@ -94,7 +94,8 @@ const BuscadorContratos = ({ textosFiltrados }) => {
     const termino = normalizarTexto(valor);
 
     return listaContratos.filter((item) => {
-      if (Number(item?.id_tipo_contrato) > 3) return false;
+      const idTipo = Number(item?.id_tipo_contrato);
+      if (idTipo > 3 || Number.isNaN(idTipo)) return false;
       if (!termino) return true;
 
       return (
@@ -121,7 +122,9 @@ const BuscadorContratos = ({ textosFiltrados }) => {
           id="input-buscador-contratos"
           ref={inputRef}
           type="text"
-          className={`buscador ${stylesBusqueda.buscador}`}
+          className={`buscador ${stylesBusqueda.buscador} ${
+            mostrarContenido ? stylesBusqueda.buscadorAbierto : ""
+          }`}
           placeholder="Ej.: Razón social o tipo de servicio"
           value={valor}
           onChange={manejadorInput}
@@ -173,49 +176,20 @@ const BuscadorContratos = ({ textosFiltrados }) => {
             elementosFiltrados.map((item, index) => {
               const razonSocial = item?.razon_social ?? "Sin razón social";
               const categoria = item?.categoria_empresa ?? "Sin categoría";
+              const claveUnica = `${item?.id_contrato ?? "contrato"}-${index}`;
 
               return (
-                <section className={stylesBusqueda.campoWrapper}>
-                  <input
-                    id="input-buscador-contratos"
-                    ref={inputRef}
-                    type="text"
-                    className={`buscador ${stylesBusqueda.buscador} ${
-                      mostrarContenido ? stylesBusqueda.buscadorAbierto : ""
-                    }`}
-                    placeholder="Ej.: Razón social o tipo de servicio"
-                    value={valor}
-                    onChange={manejadorInput}
-                    onKeyDown={letraPresionada}
-                    onFocus={() => {
-                      if (valor.trim().length > 0) {
-                        setMostrarContenido(true);
-                      }
-                    }}
-                    autoComplete="off"
-                  />
-
-                  {valor && (
-                    <button
-                      type="button"
-                      onClick={limpiarBusqueda}
-                      className={stylesBusqueda.botonLimpiar}
-                      aria-label="Limpiar búsqueda"
-                    >
-                      ✕
-                    </button>
-                  )}
-
-                  {mostrarContenido && (
-                    <section
-                      className={`container ${stylesBusqueda.container} ${stylesBusqueda.containerAbierto}`}
-                      role="listbox"
-                      aria-label="Resultados de búsqueda"
-                    >
-                      {/* ...contenido de resultados... */}
-                    </section>
-                  )}
-                </section>
+                <button
+                  key={claveUnica}
+                  type="button"
+                  role="option"
+                  aria-selected={valor === razonSocial}
+                  className={stylesBusqueda.estadoMensaje}
+                  onClick={() => seleccionarSugerencia(razonSocial)}
+                >
+                  <span>{razonSocial}</span>
+                  {item?.categoria_empresa && <span> — {categoria}</span>}
+                </button>
               );
             })
           )}

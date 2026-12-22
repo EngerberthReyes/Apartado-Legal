@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import styles from "../app/contratos/styles-contratos.module.css";
 import BuscadorContratos from "./buscadorContratos.jsx";
+import BuscadorContratosSeguros from "./buscadorContratosSeguros.jsx";
 import LoadingLista from "./loadingLista.jsx";
 import {
   NotificacionVisualizar,
@@ -528,7 +529,13 @@ const ListadoContratos = ({
                 </section>
               )}
 
-              <BuscadorContratos textosFiltrados={setTextosFiltrados} />
+              {listadoDeSeguros ? (
+                <BuscadorContratosSeguros
+                  textosFiltrados={setTextosFiltrados}
+                />
+              ) : (
+                <BuscadorContratos textosFiltrados={setTextosFiltrados} />
+              )}
             </section>
 
             {esVistaGeneral && (

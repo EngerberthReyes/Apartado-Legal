@@ -569,52 +569,78 @@ const DemandaServicio = ({
                 }}
               >
                 <section className={stylesContrato.p}>
-                  <span>
-                    Este reclamo sobre {opcionServicio} corresponde al período
-                    desde el{" "}
-                  </span>
-                  <input
-                    className={stylesContrato.inputTexto}
-                    style={estiloInputNegro}
-                    type="date"
-                    min={fechaActual}
-                    {...register("fecha_inicio", {
-                      required: "Introduzca la fecha de inicio",
-                      deps: ["fecha_fin"],
-                      validate: (valor) => {
-                        const fin = getValues("fecha_fin");
-                        return (
-                          !fin ||
-                          valor <= fin ||
-                          "La fecha de inicio no puede ser mayor que la fecha de fin"
-                        );
-                      },
-                    })}
-                  />
-                  <ErrorCampo error={errors.fecha_inicio} />
+                  <section
+                    style={{
+                      display: "flex",
+                      gap: "1rem",
+                      alignItems: "center",
+                    }}
+                  >
+                    <span>
+                      Este reclamo sobre {opcionServicio} corresponde al período
+                      desde el{" "}
+                    </span>
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        flexDirection: "column",
+                        alignItems: "flex-start",
+                        verticalAlign: "top",
+                      }}
+                    >
+                      <input
+                        className={stylesContrato.inputTexto}
+                        style={estiloInputNegro}
+                        type="date"
+                        min={fechaActual}
+                        {...register("fecha_inicio", {
+                          required: "Introduzca la fecha de inicio",
+                          deps: ["fecha_fin"],
+                          validate: (valor) => {
+                            const fin = getValues("fecha_fin");
+                            return (
+                              !fin ||
+                              valor <= fin ||
+                              "La fecha de inicio no puede ser mayor que la fecha de fin"
+                            );
+                          },
+                        })}
+                      />
+                      <ErrorCampo error={errors.fecha_inicio} />
+                    </span>
+                  </section>
                 </section>
 
                 <section className={stylesContrato.p}>
                   <span>hasta el </span>
-                  <input
-                    className={stylesContrato.inputTexto}
-                    style={estiloInputNegro}
-                    type="date"
-                    min={fechaInicio || fechaActual}
-                    {...register("fecha_fin", {
-                      required: "Introduzca la fecha de fin",
-                      validate: (valor) => {
-                        const inicio = getValues("fecha_inicio");
-                        return (
-                          !inicio ||
-                          valor >= inicio ||
-                          "La fecha de fin no puede ser menor que la fecha de inicio"
-                        );
-                      },
-                    })}
-                  />
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      flexDirection: "column",
+                      alignItems: "flex-start",
+                      verticalAlign: "top",
+                    }}
+                  >
+                    <input
+                      className={stylesContrato.inputTexto}
+                      style={estiloInputNegro}
+                      type="date"
+                      min={fechaInicio || fechaActual}
+                      {...register("fecha_fin", {
+                        required: "Introduzca la fecha de fin",
+                        validate: (valor) => {
+                          const inicio = getValues("fecha_inicio");
+                          return (
+                            !inicio ||
+                            valor >= inicio ||
+                            "La fecha de fin no puede ser menor que la fecha de inicio"
+                          );
+                        },
+                      })}
+                    />
+                    <ErrorCampo error={errors.fecha_fin} />
+                  </span>
                   <span>.</span>
-                  <ErrorCampo error={errors.fecha_fin} />
                 </section>
               </section>
             </Clausula>
@@ -668,8 +694,8 @@ const DemandaServicio = ({
                     src={firmaPreview}
                     alt={firmaArchivo?.name ?? "Firma de Paquetes Turísticos"}
                     title={firmaArchivo?.name ?? "Firma de Paquetes Turísticos"}
-                    width={350}
-                    height={350}
+                    width={250}
+                    height={250}
                     unoptimized
                     style={estiloFirma}
                   />

@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import styles from "../../app/contratos/styles-contratos.module.css";
-import BuscadorContratos from "../buscadorContratos.jsx";
+import BuscadorDemandasServicios from "./BuscadorDemandasServicios.jsx";
+import BuscadorDemandasSeguros from "./BuscadorDemandasSeguros.jsx";
 import LoadingLista from "../loadingLista.jsx";
 import {
   NotificacionVisualizar,
@@ -16,6 +17,7 @@ const CAMPOS_BUSQUEDA = [
   "tipo_contrato",
   "motivo_demanda",
   "estado_demanda",
+  "fecha_emision",
   "fecha_registro",
 ];
 
@@ -24,8 +26,25 @@ const COLUMNAS = [
   { campo: "tipo_contrato", titulo: "Tipo" },
   { campo: "motivo_demanda", titulo: "Motivo de Demanda" },
   { campo: "estado_demanda", titulo: "Estado" },
-  { campo: "fecha_registro", titulo: "Fecha de Emisión" },
+  { campo: "fecha_emision", titulo: "Fecha de Emisión" },
 ];
+
+const esDemandaServicioValida = (elemento) => {
+  const tipo = Number(elemento?.id_tipo_contrato);
+  return Number.isFinite(tipo) && tipo >= 1 && tipo <= 3;
+};
+
+const esDemandaSeguroValida = (elemento) => {
+  const tipo = Number(elemento?.id_tipo_contrato);
+  return Number.isFinite(tipo) && tipo >= 4 && tipo <= 6;
+};
+
+const obtenerValorColumna = (demanda, campo) => {
+  if (campo === "fecha_emision") {
+    return demanda?.fecha_emision ?? demanda?.fecha_registro ?? "";
+  }
+  return demanda?.[campo] ?? "";
+};
 
 const estiloCelda = {
   boxSizing: "border-box",
@@ -77,6 +96,8 @@ const ListadoDemandas = ({
   redireccionarNuevoContrato,
   buttonText = "Ampliar Sección",
   contenedorTabla,
+  setListadoDeServicios,
+  setListadoDeSeguros,
   loadingData,
   datosIniciales,
   isLoading,
@@ -96,12 +117,14 @@ const ListadoDemandas = ({
   weaActiva,
   weaActivaEditar,
   weaActivaEliminar,
+  vistaActiva,
+  onCambiarVista,
 }) => {
   const [demandaSeleccionada, setDemandaSeleccionada] = useState(null);
   const [modalAbierto, setModalAbierto] = useState(false);
   const [filaHover, setFilaHover] = useState(null);
   const [empresaHover, setEmpresaHover] = useState("");
-  const [filtroTipo, setFiltroTipo] = useState("todos");
+  const [filtroTipo, setFiltroTipo] = useState(null);
 
   const [visualizarLocal, setVisualizarLocal] = useState(false);
   const [editarLocal, setEditarLocal] = useState([]);
@@ -111,6 +134,30 @@ const ListadoDemandas = ({
   const [weaActivaEliminarLocal, setWeaActivaEliminarLocal] = useState(false);
 
   const timerEliminarRef = useRef(null);
+  const vistaActivaPreviaRef = useRef(vistaActiva);
+  const seleccionManualRef = useRef(false);
+
+  useEffect(() => {
+    const cambioEnProp = vistaActivaPreviaRef.current !== vistaActiva;
+    vistaActivaPreviaRef.current = vistaActiva;
+
+    if (!cambioEnProp) return;
+
+    if (seleccionManualRef.current) {
+      seleccionManualRef.current = false;
+      return;
+    }
+
+    if (vistaActiva === "servicios" || vistaActiva === "seguros") {
+      setFiltroTipo(vistaActiva);
+    } else if (vistaActiva === null || vistaActiva === "") {
+      setFiltroTipo(null);
+    }
+  }, [vistaActiva]);
+
+  const esServicios = filtroTipo === "servicios";
+  const esSeguros = filtroTipo === "seguros";
+  const esGeneral = !esServicios && !esSeguros;
 
   const esVistaGeneral = Boolean(
     contenedorTabla?.classList.contains(styles.contenedorTablaGeneral),
@@ -152,6 +199,38 @@ const ListadoDemandas = ({
     setWeaActivaEliminar?.(false);
   }, [setWeaActiva, setWeaActivaEditar, setWeaActivaEliminar]);
 
+  const alternarPestana = useCallback(
+    (objetivo) => {
+      seleccionManualRef.current = true;
+      salirHover();
+      setTextosFiltrados?.("");
+
+      const siguiente = filtroTipo === objetivo ? null : objetivo;
+      setFiltroTipo(siguiente);
+
+      if (siguiente === "servicios") {
+        setListadoDeSeguros?.(false);
+        setListadoDeServicios?.(true);
+      } else if (siguiente === "seguros") {
+        setListadoDeServicios?.(false);
+        setListadoDeSeguros?.(true);
+      } else {
+        setListadoDeServicios?.(false);
+        setListadoDeSeguros?.(false);
+      }
+
+      onCambiarVista?.(siguiente);
+    },
+    [
+      filtroTipo,
+      salirHover,
+      setTextosFiltrados,
+      setListadoDeSeguros,
+      setListadoDeServicios,
+      onCambiarVista,
+    ],
+  );
+
   useEffect(() => {
     return () => {
       if (timerEliminarRef.current) {
@@ -161,27 +240,38 @@ const ListadoDemandas = ({
   }, []);
 
   const elementosFiltrados = useMemo(() => {
-    const termino = (textFiltrado ?? "").toLowerCase();
+    const termino = (textFiltrado ?? "").trim().toLowerCase();
+
+    const coincideTipo = (elemento) => {
+      if (esSeguros) {
+        return esDemandaSeguroValida(elemento);
+      }
+      if (esServicios) {
+        return esDemandaServicioValida(elemento);
+      }
+      return (
+        esDemandaServicioValida(elemento) || esDemandaSeguroValida(elemento)
+      );
+    };
 
     return (datosIniciales ?? [])
       .filter((elemento) => {
-        const coincideTipo =
-          filtroTipo === "todos"
-            ? true
-            : filtroTipo === "servicios"
-              ? Number(elemento?.id_tipo_contrato ?? 1) <= 3
-              : Number(elemento?.id_tipo_contrato ?? 0) > 3;
+        if (!coincideTipo(elemento)) {
+          return false;
+        }
 
-        const coincideTexto = CAMPOS_BUSQUEDA.some((campo) =>
-          String(elemento[campo] ?? "")
+        if (!termino) {
+          return true;
+        }
+
+        return CAMPOS_BUSQUEDA.some((campo) =>
+          String(obtenerValorColumna(elemento, campo))
             .toLowerCase()
             .includes(termino),
         );
-
-        return coincideTipo && coincideTexto;
       })
       .reverse();
-  }, [datosIniciales, textFiltrado, filtroTipo]);
+  }, [datosIniciales, textFiltrado, esServicios, esSeguros]);
 
   const hayFilas = elementosFiltrados.length > 0;
 
@@ -241,17 +331,6 @@ const ListadoDemandas = ({
     setModalAbierto(true);
   };
 
-  const editarDemanda = async (id) => {
-    salirHover();
-    const demanda = await obtenerDemanda(id);
-    if (!demanda) return;
-    setDemandaSeleccionada(demanda);
-    activarEditar([demanda]);
-    activarVisualizar(false);
-    activarEliminar([]);
-    setModalAbierto(true);
-  };
-
   const eliminarDemanda = async (id) => {
     salirHover();
     const demanda = await obtenerDemanda(id);
@@ -301,28 +380,31 @@ const ListadoDemandas = ({
     setWeaActivaEliminar?.(false);
   };
 
-  const entrarAccion = (indice, tipo) => {
+  const entrarAccion = (indice) => {
     if (isLoading || modalAbierto) return;
     const fila = elementosFiltrados[indice];
     if (!fila) return;
 
     setEmpresaHover(fila.razon_social ?? "");
-    if (tipo === "editar") {
-      setWeaActivaEditarLocal(true);
-      setWeaActivaLocal(false);
-      setWeaActivaEliminarLocal(false);
-      setWeaActivaEditar?.(true);
-      setWeaActiva?.(false);
-      setWeaActivaEliminar?.(false);
-    } else {
-      setWeaActivaEliminarLocal(true);
-      setWeaActivaLocal(false);
-      setWeaActivaEditarLocal(false);
-      setWeaActivaEliminar?.(true);
-      setWeaActiva?.(false);
-      setWeaActivaEditar?.(false);
-    }
+    setWeaActivaEliminarLocal(true);
+    setWeaActivaLocal(false);
+    setWeaActivaEditarLocal(false);
+    setWeaActivaEliminar?.(true);
+    setWeaActiva?.(false);
+    setWeaActivaEditar?.(false);
   };
+
+  const tituloPrincipal = esGeneral
+    ? "Demandas [General: Servicios y Seguros]"
+    : esSeguros
+      ? "Demandas de Seguros"
+      : "Demandas de Servicios";
+
+  const textoSinRegistros = esGeneral
+    ? "Sin Registro de Demandas..."
+    : esSeguros
+      ? "Sin Registro de Demandas en Seguros..."
+      : "Sin Registro de Demandas en Servicios...";
 
   const mensajeVacio = textFiltrado ? (
     <p
@@ -348,13 +430,18 @@ const ListadoDemandas = ({
         overflowWrap: "anywhere",
       }}
     >
-      Sin Registro de Demandas...
+      {textoSinRegistros}
     </p>
   );
 
   const activaVisualizar = Boolean(weaActiva || weaActivaLocal);
   const activaEditar = Boolean(weaActivaEditar || weaActivaEditarLocal);
-  const activaEliminar = Boolean(weaActivaEliminar || weaActivaEliminarLocal);
+  const activaEliminar = Boolean(
+    weaActivaEliminar ||
+    weaActivaEliminarLocal ||
+    eliminarLocal.length > 0 ||
+    eliminar?.length > 0,
+  );
   const mostrarVisualizarModal = Boolean(
     modalAbierto && (visualizar ?? visualizarLocal) && demandaSeleccionada,
   );
@@ -423,7 +510,7 @@ const ListadoDemandas = ({
             </p>
             <p>
               <strong>Fecha de emisión:</strong>{" "}
-              {demandaSeleccionada.fecha_emision}
+              {obtenerValorColumna(demandaSeleccionada, "fecha_emision")}
             </p>
             <button
               type="button"
@@ -440,9 +527,7 @@ const ListadoDemandas = ({
         <section className={styles.contenedorGeneralDos}>
           <section className={styles.contenedorInformacion}>
             <section className={styles.contenedorTitulo}>
-              <h1 className={styles.tituloContratos}>
-                Nueva Demanda [Servicios y Seguros]
-              </h1>
+              <h1 className={styles.tituloContratos}>{tituloPrincipal}</h1>
               {redireccionarNuevoContrato && (
                 <button
                   type="button"
@@ -518,39 +603,33 @@ const ListadoDemandas = ({
                   <button
                     type="button"
                     className={`${styles.boton} ${
-                      filtroTipo === "servicios"
-                        ? styles.botonPestanaActiva
-                        : ""
+                      esServicios ? styles.botonPestanaActiva : ""
                     }`}
                     style={estiloBotonPestana()}
-                    onClick={() => {
-                      salirHover();
-                      setFiltroTipo((prev) =>
-                        prev === "servicios" ? "todos" : "servicios",
-                      );
-                    }}
+                    onClick={() => alternarPestana("servicios")}
                   >
                     Servicios
                   </button>
                   <button
                     type="button"
                     className={`${styles.boton} ${
-                      filtroTipo === "seguros" ? styles.botonPestanaActiva : ""
+                      esSeguros ? styles.botonPestanaActiva : ""
                     }`}
                     style={estiloBotonPestana()}
-                    onClick={() => {
-                      salirHover();
-                      setFiltroTipo((prev) =>
-                        prev === "seguros" ? "todos" : "seguros",
-                      );
-                    }}
+                    onClick={() => alternarPestana("seguros")}
                   >
                     Seguros
                   </button>
                 </section>
               )}
 
-              <BuscadorContratos textosFiltrados={setTextosFiltrados} />
+              {esSeguros ? (
+                <BuscadorDemandasSeguros textosFiltrados={setTextosFiltrados} />
+              ) : (
+                <BuscadorDemandasServicios
+                  textosFiltrados={setTextosFiltrados}
+                />
+              )}
             </section>
 
             {esVistaGeneral && (
@@ -612,7 +691,7 @@ const ListadoDemandas = ({
                       </th>
                     ))}
                     {mostrarAcciones && (
-                      <th className={styles.th} colSpan="2">
+                      <th className={styles.th} colSpan="1">
                         Registros Encontrados: {elementosFiltrados.length}
                       </th>
                     )}
@@ -642,35 +721,28 @@ const ListadoDemandas = ({
                                     : "transparent",
                               }}
                             >
-                              {demanda[campo]}
+                              {obtenerValorColumna(demanda, campo)}
                             </td>
                           ))}
 
                           {mostrarAcciones && (
-                            <>
-                              <td
-                                className={`${styles.td} ${styles.borderNoneTd}`}
-                                style={estiloCeldaAccion("#ff0000")}
-                                onMouseEnter={() =>
-                                  entrarAccion(indice, "eliminar")
-                                }
-                                onMouseLeave={salirHover}
+                            <td
+                              className={`${styles.td} ${styles.borderNoneTd}`}
+                              style={estiloCeldaAccion("#ff0000")}
+                              onMouseEnter={() => entrarAccion(indice)}
+                              onMouseLeave={salirHover}
+                            >
+                              <button
+                                type="button"
+                                style={estiloBotonAccion("#ff0000", "#000000")}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  eliminarDemanda(demanda.id_demanda);
+                                }}
                               >
-                                <button
-                                  type="button"
-                                  style={estiloBotonAccion(
-                                    "#ff0000",
-                                    "#000000",
-                                  )}
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    eliminarDemanda(demanda.id_demanda);
-                                  }}
-                                >
-                                  Eliminar Demanda
-                                </button>
-                              </td>
-                            </>
+                                Eliminar Demanda
+                              </button>
+                            </td>
                           )}
                         </tr>
                       ))
@@ -678,7 +750,7 @@ const ListadoDemandas = ({
                         <tr>
                           <td
                             colSpan={
-                              COLUMNAS.length + (mostrarAcciones ? 2 : 0)
+                              COLUMNAS.length + (mostrarAcciones ? 1 : 0)
                             }
                             style={{
                               textAlign: "center",

@@ -44,7 +44,7 @@ const BuscadorContratosSeguros = ({ textosFiltrados }) => {
   const manejadorInput = (event) => {
     const nuevoValor = event.target.value;
     setValor(nuevoValor);
-    setMostrarContenido(nuevoValor.trim().length > 0);
+    setMostrarContenido(true);
     notificarFiltro(nuevoValor);
   };
 
@@ -94,12 +94,14 @@ const BuscadorContratosSeguros = ({ textosFiltrados }) => {
     const termino = normalizarTexto(valor);
 
     return listaContratos.filter((item) => {
-      if (Number(item?.id_tipo_contrato) <= 3) return false;
+      const idTipo = Number(item?.id_tipo_contrato);
+      if (idTipo <= 3 || Number.isNaN(idTipo)) return false;
       if (!termino) return true;
 
       return (
         normalizarTexto(item?.razon_social).includes(termino) ||
-        normalizarTexto(item?.categoria_empresa).includes(termino)
+        normalizarTexto(item?.categoria_empresa).includes(termino) ||
+        normalizarTexto(item?.tipo_contrato).includes(termino)
       );
     });
   }, [data, valor]);
@@ -128,11 +130,7 @@ const BuscadorContratosSeguros = ({ textosFiltrados }) => {
           value={valor}
           onChange={manejadorInput}
           onKeyDown={letraPresionada}
-          onFocus={() => {
-            if (valor.trim().length > 0) {
-              setMostrarContenido(true);
-            }
-          }}
+          onFocus={() => setMostrarContenido(true)}
           autoComplete="off"
         />
 
@@ -149,7 +147,7 @@ const BuscadorContratosSeguros = ({ textosFiltrados }) => {
 
         {mostrarContenido && (
           <div
-            className={`container ${stylesBusqueda.container} ${stylesBusqueda.containerAbierto}`}
+            className={`${stylesBusqueda.container} ${stylesBusqueda.containerAbierto}`}
             role="listbox"
             aria-label="Resultados de búsqueda de seguros"
           >
@@ -166,11 +164,15 @@ const BuscadorContratosSeguros = ({ textosFiltrados }) => {
             ) : (
               elementosFiltrados.map((item, index) => {
                 const razonSocial = item?.razon_social ?? "Sin razón social";
-                const categoria = item?.categoria_empresa ?? "Sin categoría";
+                const categoria =
+                  item?.categoria_empresa ??
+                  item?.tipo_contrato ??
+                  "Sin categoría";
+                const claveUnica = `${item?.id_contrato ?? "seguro"}-${index}`;
 
                 return (
                   <div
-                    key={item?.id ?? `seguro-${index}`}
+                    key={claveUnica}
                     className={stylesBusqueda.grupoResultado}
                   >
                     <button
