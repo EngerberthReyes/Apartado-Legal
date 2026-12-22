@@ -18,18 +18,30 @@
 }
 
 @font-face {
-  font-family: ProximaNovaFont;
-  src: url(Fuentes/ProximaNovaFont.otf) format("opentype");
+  font-family: "ProximaNovaFont";
+  src: url("/Fuentes/ProximaNovaFont.otf") format("opentype");
+  font-display: swap;
 }
 
-body {
-  min-height: 100vh;
+@font-face {
+  font-family: "NotoSans";
+  src: url("/Fuentes/NotoSans-Regular.woff2") format("woff2");
+  font-display: swap;
 }
 
 @layer base {
+  html,
   body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  body {
+    min-height: 100dvh;
     font-family:
-      ProximaNovaFont, "ProximaNovaFont", system-ui, sans-serif !important;
+      "NotoSans", "ProximaNovaFont", system-ui, sans-serif !important;
+    margin: 0;
+    padding: 0;
     font-size: 1rem !important;
     line-height: 1.5 !important;
     color: rgb(var(--foreground-rgb));
@@ -39,18 +51,6 @@ body {
         rgb(var(--background-end-rgb))
       )
       rgb(var(--background-start-rgb));
-  }
-
-  html,
-  body {
-    max-width: 100%;
-    overflow-x: clip;
-  }
-
-  body {
-    min-height: 100dvh;
-    margin: 0;
-    padding: 0;
   }
 
   h1 {
@@ -118,7 +118,8 @@ body {
   }
 
   input[type="date"] {
-    color: #000000;
+    background-color: #000000;
+    color: #ffffff;
     text-align: center;
   }
 
