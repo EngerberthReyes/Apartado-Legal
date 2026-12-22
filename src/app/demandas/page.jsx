@@ -67,6 +67,7 @@ const Index = () => {
   const [especialActivo, setEspecialActivo] = useState(false);
   const [botones, setBotones] = useState(false);
   const [eliminar, setEliminar] = useState([]);
+  const [errorBaseDatos, setErrorBaseDatos] = useState(false);
 
   const limpiarNotificaciones = useCallback(() => {
     setWeaActiva(false);
@@ -123,10 +124,12 @@ const Index = () => {
         if (!mountedRef.current) return;
         setDemandasApi(rawData);
         setDatosIniciales(normalizarDemandas(rawData));
+        setErrorBaseDatos(false);
         setBotones(true);
       } catch (error) {
         console.error("Error al cargar demandas:", error);
         if (!mountedRef.current) return;
+        setErrorBaseDatos("Falta la base de datos o no hay conexión con ella.");
         if (!esRecarga) {
           setDemandasApi([]);
           setDatosIniciales([]);
@@ -185,6 +188,7 @@ const Index = () => {
     onCambiarVista: cambiarVista,
     setListadoDeServicios,
     setListadoDeSeguros,
+    errorBaseDatos,
   };
 
   return (

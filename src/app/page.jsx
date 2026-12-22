@@ -52,6 +52,7 @@ const Index = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [especialActivo, setEspecialActivo] = useState(false);
   const [botones, setBotones] = useState(false);
+  const [errorBaseDatos, setErrorBaseDatos] = useState(false);
 
   const redireccionarDemandas = useCallback(() => {
     router.push("/demandas");
@@ -77,13 +78,17 @@ const Index = () => {
 
       setContratosApi(listaContratos);
       setDemandasApi(listaDemandas);
+      setErrorBaseDatos(false);
 
       if (listaContratos.length > 0) {
         setDatosIniciales(normalizarContratos(listaContratos));
+      } else {
+        setDatosIniciales([]);
       }
       setBotones(true);
     } catch (error) {
       console.error("Error al cargar contratos y demandas:", error);
+      setErrorBaseDatos("Falta la base de datos o no hay conexión con ella.");
       if (!esRecarga) {
         setDatosIniciales(normalizarContratos(CONTRATOS_ESTATICOS));
       }
@@ -202,6 +207,7 @@ const Index = () => {
               botones={botones}
               redireccionarNuevoContrato={redireccionarNuevoContrato}
               buttonText={buttonText}
+              errorBaseDatos={errorBaseDatos}
             />
           </section>
         </section>

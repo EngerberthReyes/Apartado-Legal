@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
+import { socket } from "@/libs/socket.js";
 import BuscadorContratos from "./buscadorContratos.jsx";
 import BuscadorContratosSeguros from "./buscadorContratosSeguros.jsx";
 import LoadingLista from "./loadingLista.jsx";
@@ -216,6 +217,35 @@ const ui = {
     color: "#94a3b8",
     fontSize: "0.95rem",
   },
+  floatingBanner: {
+    position: "fixed",
+    bottom: "1.25rem",
+    left: "50%",
+    transform: "translateX(-50%)",
+    zIndex: 999,
+    display: "flex",
+    alignItems: "center",
+    gap: "0.75rem",
+    padding: "0.85rem 1.25rem",
+    borderRadius: "10px",
+    backgroundColor: "#7f1d1d",
+    border: "1px solid #ef4444",
+    color: "#fef2f2",
+    boxShadow: "0 12px 30px rgba(0, 0, 0, 0.55)",
+    fontSize: "0.9rem",
+    fontWeight: 600,
+    maxWidth: "calc(100% - 2rem)",
+  },
+  floatingCloseBtn: {
+    padding: "0.25rem 0.55rem",
+    borderRadius: "6px",
+    border: "1px solid rgba(254, 242, 242, 0.35)",
+    backgroundColor: "rgba(0, 0, 0, 0.25)",
+    color: "#fef2f2",
+    fontSize: "0.78rem",
+    fontWeight: 700,
+    cursor: "pointer",
+  },
 };
 
 const ListadoContratos = ({
@@ -241,6 +271,7 @@ const ListadoContratos = ({
   weaActiva,
   weaActivaEditar,
   weaActivaEliminar,
+  errorBaseDatos = false,
 }) => {
   const [elementoSeleccionado, setElementoSeleccionado] = useState([]);
   const [modalAbierto, setModalAbierto] = useState(false);
@@ -248,6 +279,8 @@ const ListadoContratos = ({
   const [empresaHover, setEmpresaHover] = useState("");
   const [listadoDeServicios, setListadoDeServicios] = useState(false);
   const [listadoDeSeguros, setListadoDeSeguros] = useState(false);
+  const [sinBaseDatosLocal, setSinBaseDatosLocal] = useState(false);
+  const [ocultadoPorUsuario, setOcultadoPorUsuario] = useState(false);
 
   const [contratosLocales, setContratosLocales] = useState(
     datosIniciales ?? [],
@@ -263,7 +296,21 @@ const ListadoContratos = ({
 
   useEffect(() => {
     setContratosLocales(datosIniciales ?? []);
+    if (Array.isArray(datosIniciales) && datosIniciales.length > 0) {
+      setSinBaseDatosLocal(false);
+      setOcultadoPorUsuario(false);
+    }
   }, [datosIniciales]);
+
+  useEffect(() => {
+    if (errorBaseDatos) {
+      setSinBaseDatosLocal(true);
+      setOcultadoPorUsuario(false);
+    }
+  }, [errorBaseDatos]);
+
+  const mostrarCartelSinBD =
+    !ocultadoPorUsuario && Boolean(errorBaseDatos || sinBaseDatosLocal);
 
   const esListadoGeneral = !listadoDeServicios && !listadoDeSeguros;
   const mostrarAcciones = Boolean(botones) && !Boolean(contenedorTabla);
@@ -352,6 +399,19 @@ const ListadoContratos = ({
     loadingDataRef.current = loadingData;
   });
 
+  // A. Escuchar cambios externos emitidos por el servidor
+  useEffect(() => {
+    const manejarActualizacion = () => {
+      loadingDataRef.current?.();
+    };
+
+    socket.on("actualizar-contratos", manejarActualizacion);
+
+    return () => {
+      socket.off("actualizar-contratos", manejarActualizacion);
+    };
+  }, []);
+
   useEffect(() => {
     const teclaPresionada = (event) => {
       if (event.key !== "Enter" || modalAbierto) return;
@@ -381,6 +441,8 @@ const ListadoContratos = ({
 
     try {
       const { data } = await axios.get(`/API/ctss_contratos/${id}`);
+      setSinBaseDatosLocal(false);
+      setOcultadoPorUsuario(false);
       const lista = Array.isArray(data) ? data : data ? [data] : [];
       const filtrados = lista.filter(
         (c) =>
@@ -389,6 +451,8 @@ const ListadoContratos = ({
       );
       return filtrados.length > 0 ? filtrados : localMatch;
     } catch {
+      setSinBaseDatosLocal(true);
+      setOcultadoPorUsuario(false);
       return localMatch;
     }
   };
@@ -417,13 +481,19 @@ const ListadoContratos = ({
     setModalAbierto(true);
   };
 
+  // B. Avisar cuando se elimina un contrato
   const eliminarContrato = async (id) => {
     salirHover();
     const contrato = await obtenerContrato(id);
     try {
       await axios.delete(`/API/ctss_contratos/${id}`);
+      setSinBaseDatosLocal(false);
+      setOcultadoPorUsuario(false);
+      socket.emit("cambio-en-contratos");
     } catch (error) {
       console.error("Error al eliminar en API:", error);
+      setSinBaseDatosLocal(true);
+      setOcultadoPorUsuario(false);
     }
 
     setContratosLocales((prev) =>
@@ -544,16 +614,23 @@ const ListadoContratos = ({
         especialActivo={modalAbierto}
         handleClick={alternarModal}
       />
+
+      {/* C. Avisar cuando se edita un contrato */}
       <EditarContrato
         editar={estadoEditar}
-        loadingData={loadingData}
+        loadingData={() => {
+          socket.emit("cambio-en-contratos");
+          loadingData?.();
+        }}
         handleClick={alternarModal}
         especialActivo={modalAbierto}
       />
+
       <EliminarContrato
         eliminar={estadoEliminar}
         especialActivo={modalAbierto || estadoEliminar.length > 0}
       />
+
       <NotificacionVisualizar
         weaActiva={activaVisualizar}
         index={empresaHover}
@@ -622,16 +699,27 @@ const ListadoContratos = ({
               </>
             )}
 
-            <button type="button" style={ui.btnRefresh} onClick={loadingData}>
+            <button
+              type="button"
+              style={ui.btnRefresh}
+              onClick={() => loadingData?.()}
+              disabled={isLoading}
+            >
               Actualizar
             </button>
           </section>
 
           <section style={ui.searchBox}>
             {listadoDeSeguros ? (
-              <BuscadorContratosSeguros textosFiltrados={setTextosFiltrados} />
+              <BuscadorContratosSeguros
+                textFiltrado={textFiltrado}
+                setTextosFiltrados={setTextosFiltrados}
+              />
             ) : (
-              <BuscadorContratos textosFiltrados={setTextosFiltrados} />
+              <BuscadorContratos
+                textFiltrado={textFiltrado}
+                setTextosFiltrados={setTextosFiltrados}
+              />
             )}
           </section>
         </section>
@@ -654,31 +742,28 @@ const ListadoContratos = ({
                 {mostrarAcciones && <th style={ui.thActions}>Acciones</th>}
               </tr>
             </thead>
-
             <tbody>
               {hayFilas
                 ? elementosFiltrados.map((contrato, indice) => {
                     const estaHovered = filaHover === indice;
                     return (
                       <tr
-                        key={contrato.id_contrato ?? `fila-${indice}`}
+                        key={contrato.id_contrato ?? indice}
                         style={ui.tr(estaHovered)}
                         onClick={() => verContrato(contrato.id_contrato)}
                         onMouseEnter={() => entrarFila(indice)}
                         onMouseLeave={salirHover}
                       >
                         {COLUMNAS.map(({ campo }) => (
-                          <td
-                            key={campo}
-                            style={ui.td}
-                            title={formatearCelda(campo, contrato[campo])}
-                          >
+                          <td key={campo} style={ui.td}>
                             {formatearCelda(campo, contrato[campo])}
                           </td>
                         ))}
-
                         {mostrarAcciones && (
-                          <td style={ui.tdActions}>
+                          <td
+                            style={ui.tdActions}
+                            onClick={(e) => e.stopPropagation()}
+                          >
                             <section style={ui.actionsGroup}>
                               <button
                                 type="button"
@@ -687,10 +772,9 @@ const ListadoContratos = ({
                                   entrarAccion(indice, "editar")
                                 }
                                 onMouseLeave={salirHover}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  editarContrato(contrato.id_contrato);
-                                }}
+                                onClick={() =>
+                                  editarContrato(contrato.id_contrato)
+                                }
                               >
                                 Editar
                               </button>
@@ -701,10 +785,9 @@ const ListadoContratos = ({
                                   entrarAccion(indice, "eliminar")
                                 }
                                 onMouseLeave={salirHover}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  eliminarContrato(contrato.id_contrato);
-                                }}
+                                onClick={() =>
+                                  eliminarContrato(contrato.id_contrato)
+                                }
                               >
                                 Eliminar
                               </button>
@@ -728,6 +811,26 @@ const ListadoContratos = ({
           </table>
         </section>
       </section>
+
+      {mostrarCartelSinBD && (
+        <aside role="status" aria-live="polite" style={ui.floatingBanner}>
+          <span>
+            {typeof errorBaseDatos === "string" && errorBaseDatos.trim()
+              ? errorBaseDatos
+              : "Falta la base de datos o no hay conexión con ella."}
+          </span>
+          <button
+            type="button"
+            style={ui.floatingCloseBtn}
+            onClick={() => {
+              setSinBaseDatosLocal(false);
+              setOcultadoPorUsuario(true);
+            }}
+          >
+            Ocultar
+          </button>
+        </aside>
+      )}
     </>
   );
 };

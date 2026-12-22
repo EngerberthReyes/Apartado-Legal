@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
+import { socket } from "@/libs/socket.js";
 import BuscadorDemandasServicios from "./BuscadorDemandasServicios.jsx";
 import BuscadorDemandasSeguros from "./BuscadorDemandasSeguros.jsx";
 import LoadingLista from "../loadingLista.jsx";
@@ -257,6 +258,35 @@ const ui = {
     cursor: "pointer",
     alignSelf: "flex-end",
   },
+  floatingBanner: {
+    position: "fixed",
+    bottom: "1.25rem",
+    left: "50%",
+    transform: "translateX(-50%)",
+    zIndex: 999,
+    display: "flex",
+    alignItems: "center",
+    gap: "0.75rem",
+    padding: "0.85rem 1.25rem",
+    borderRadius: "10px",
+    backgroundColor: "#7f1d1d",
+    border: "1px solid #ef4444",
+    color: "#fef2f2",
+    boxShadow: "0 12px 30px rgba(0, 0, 0, 0.55)",
+    fontSize: "0.9rem",
+    fontWeight: 600,
+    maxWidth: "calc(100% - 2rem)",
+  },
+  floatingCloseBtn: {
+    padding: "0.25rem 0.55rem",
+    borderRadius: "6px",
+    border: "1px solid rgba(254, 242, 242, 0.35)",
+    backgroundColor: "rgba(0, 0, 0, 0.25)",
+    color: "#fef2f2",
+    fontSize: "0.78rem",
+    fontWeight: 700,
+    cursor: "pointer",
+  },
 };
 
 const ListadoDemandas = ({
@@ -286,6 +316,7 @@ const ListadoDemandas = ({
   weaActivaEliminar,
   vistaActiva,
   onCambiarVista,
+  errorBaseDatos = false,
 }) => {
   const [demandasLocales, setDemandasLocales] = useState(
     Array.isArray(datosIniciales) ? datosIniciales : [],
@@ -296,6 +327,8 @@ const ListadoDemandas = ({
   const [empresaHover, setEmpresaHover] = useState("");
   const [filtroTipo, setFiltroTipo] = useState(null);
   const [eliminandoId, setEliminandoId] = useState(null);
+  const [sinBaseDatosLocal, setSinBaseDatosLocal] = useState(false);
+  const [ocultadoPorUsuario, setOcultadoPorUsuario] = useState(false);
 
   const [visualizarLocal, setVisualizarLocal] = useState(false);
   const [editarLocal, setEditarLocal] = useState([]);
@@ -311,11 +344,37 @@ const ListadoDemandas = ({
 
   useEffect(() => {
     setDemandasLocales(Array.isArray(datosIniciales) ? datosIniciales : []);
+    if (Array.isArray(datosIniciales) && datosIniciales.length > 0) {
+      setSinBaseDatosLocal(false);
+      setOcultadoPorUsuario(false);
+    }
   }, [datosIniciales]);
+
+  useEffect(() => {
+    if (errorBaseDatos) {
+      setSinBaseDatosLocal(true);
+      setOcultadoPorUsuario(false);
+    }
+  }, [errorBaseDatos]);
+
+  const mostrarCartelSinBD =
+    !ocultadoPorUsuario && Boolean(errorBaseDatos || sinBaseDatosLocal);
 
   useEffect(() => {
     loadingDataRef.current = loadingData;
   }, [loadingData]);
+
+  useEffect(() => {
+    const manejarActualizacion = () => {
+      loadingDataRef.current?.();
+    };
+
+    socket.on("actualizar-contratos", manejarActualizacion);
+
+    return () => {
+      socket.off("actualizar-contratos", manejarActualizacion);
+    };
+  }, []);
 
   useEffect(() => {
     const cambioEnProp = vistaActivaPreviaRef.current !== vistaActiva;
@@ -491,11 +550,15 @@ const ListadoDemandas = ({
 
       try {
         const { data } = await axios.get(`/API/ctss_demandas/${id}`);
+        setSinBaseDatosLocal(false);
+        setOcultadoPorUsuario(false);
         if (Array.isArray(data)) {
           return data[0] ?? localMatch ?? null;
         }
         return data ?? localMatch ?? null;
       } catch {
+        setSinBaseDatosLocal(true);
+        setOcultadoPorUsuario(false);
         return localMatch ?? null;
       }
     },
@@ -531,8 +594,13 @@ const ListadoDemandas = ({
       const demanda = await obtenerDemanda(id);
       try {
         await axios.delete(`/API/ctss_demandas/${id}`);
+        setSinBaseDatosLocal(false);
+        setOcultadoPorUsuario(false);
+        socket.emit("cambio-en-contratos");
       } catch (error) {
         console.error("Error al eliminar demanda en API:", error);
+        setSinBaseDatosLocal(true);
+        setOcultadoPorUsuario(false);
       } finally {
         setEliminandoId(null);
       }
@@ -883,6 +951,26 @@ const ListadoDemandas = ({
           </table>
         </section>
       </section>
+
+      {mostrarCartelSinBD && (
+        <aside role="status" aria-live="polite" style={ui.floatingBanner}>
+          <span>
+            {typeof errorBaseDatos === "string" && errorBaseDatos.trim()
+              ? errorBaseDatos
+              : "Falta la base de datos o no hay conexión con ella."}
+          </span>
+          <button
+            type="button"
+            style={ui.floatingCloseBtn}
+            onClick={() => {
+              setSinBaseDatosLocal(false);
+              setOcultadoPorUsuario(true);
+            }}
+          >
+            Ocultar
+          </button>
+        </aside>
+      )}
     </>
   );
 };

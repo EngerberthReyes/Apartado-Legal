@@ -47,6 +47,13 @@
   background: #80ffbc;
 }
 
+.etiqueta {
+  color: #fff;
+  margin-bottom: 0.45rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
 .container {
   position: absolute;
   top: calc(3rem - 1px);
