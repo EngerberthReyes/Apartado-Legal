@@ -10,7 +10,7 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "axios": "^1.22.0",
+    "axios": "^1.23.0",
     "next": "^16.5.3",
     "npm-check-updates": "^23.1.1",
     "react": "^19.3.1",
