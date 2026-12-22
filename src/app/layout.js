@@ -1,5 +1,5 @@
 import { Inter } from "next/font/google";
-import "./globals.css";
+import "./globales.css";
 import "./animate.min.css";
 
 const inter = Inter({

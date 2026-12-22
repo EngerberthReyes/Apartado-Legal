@@ -7,6 +7,7 @@ import axios from "axios";
 import styles from "./styles-index.module.css";
 import ContenedorContratos from "@/componentes/demandas/contenedorDeContratos.jsx";
 import ListadoDemandas from "@/componentes/demandas/listadoDemandas.jsx";
+import Link from "next/link";
 
 const formatearFecha = (fecha) => {
   if (!fecha) return fecha;
@@ -130,7 +131,7 @@ const Index = () => {
   );
 
   return (
-    <div
+    <section
       data-total-demandas={demandasApi.length}
       className={styles.body}
       style={{
@@ -142,20 +143,24 @@ const Index = () => {
     >
       <header className={styles.cabezera}>
         <section className={styles.contenedorTitulo}>
-          <div className={styles.marcaBadge}>
-            <Image
-              style={{ display: "block", borderRadius: "6px" }}
-              title="Routes"
-              width={48}
-              height={40}
-              alt="R"
-              src="/IMG/Banner/R.png"
-              priority
-            />
-          </div>
-          <div className={styles.encabezadoTexto}>
+          <section className={styles.marcaBadge}>
+            <Link
+              href="/"
+              title="Contratos"
+              style={{ display: "inline-block" }}
+            >
+              <Image
+                style={{ display: "block", borderRadius: "6px" }}
+                width={48}
+                height={40}
+                alt="R"
+                src="/IMG/Banner/R.png"
+              />
+            </Link>
+          </section>
+          <section className={styles.encabezadoTexto}>
             <h1 className={styles.tituloHeader}>Actualización de Demandas</h1>
-          </div>
+          </section>
         </section>
 
         <nav
@@ -242,7 +247,7 @@ const Index = () => {
           Gestión de Contratos de Servicios, Seguros y Demandas
         </p>
       </footer>
-    </div>
+    </section>
   );
 };
 
