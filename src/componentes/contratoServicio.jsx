@@ -303,6 +303,7 @@ const ui = {
     fontWeight: 600,
     cursor: "pointer",
     border: "none",
+    textAlign: "center",
   },
   actions: {
     display: "flex",
