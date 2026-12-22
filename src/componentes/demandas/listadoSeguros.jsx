@@ -35,56 +35,93 @@ const esDemandaSeguroValida = (elemento) => {
 
 const obtenerValorColumna = (demanda, campo) => {
   if (campo === "fecha_emision") {
-    return demanda?.fecha_emision ?? demanda?.fecha_registro ?? "";
+    return demanda?.fecha_emision ?? demanda?.fecha_registro ?? "—";
   }
-  return demanda?.[campo] ?? "";
+  const valor = demanda?.[campo];
+  return valor === null || valor === undefined || valor === "" ? "—" : valor;
 };
 
-const estiloCelda = {
-  boxSizing: "border-box",
-  maxWidth: "12rem",
-  minWidth: 0,
-  overflowWrap: "anywhere",
-  wordBreak: "break-word",
+const ESTILOS = {
+  celda: {
+    boxSizing: "border-box",
+    maxWidth: "14rem",
+    minWidth: "7rem",
+    overflowWrap: "anywhere",
+    wordBreak: "break-word",
+    verticalAlign: "middle",
+    padding: "0.75rem 0.85rem",
+    transition: "background-color 0.15s ease",
+  },
+  pestana: (activa) => ({
+    boxSizing: "border-box",
+    flex: "1 1 7.5rem",
+    minWidth: 0,
+    maxWidth: "100%",
+    minHeight: "2.85rem",
+    padding: "0.6rem 0.9rem",
+    fontSize: "clamp(0.92rem, 1.15vw, 1.05rem)",
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "center",
+    outline: activa ? "2px solid #000000" : "none",
+    outlineOffset: activa ? "1px" : "0px",
+  }),
+  botonAccion: ({ bg, color, disabled = false }) => ({
+    boxSizing: "border-box",
+    backgroundColor: bg,
+    width: "100%",
+    maxWidth: "100%",
+    minWidth: 0,
+    minHeight: "2.85rem",
+    margin: 0,
+    padding: "0.6rem 0.85rem",
+    color,
+    fontWeight: 700,
+    fontSize: "0.9rem",
+    border: "none",
+    borderRadius: "0.45rem",
+    cursor: disabled ? "not-allowed" : "pointer",
+    opacity: disabled ? 0.65 : 1,
+    overflowWrap: "anywhere",
+    transition: "opacity 0.15s ease, transform 0.1s ease",
+  }),
+  celdaAccion: {
+    boxSizing: "border-box",
+    backgroundColor: "transparent",
+    padding: "0.45rem",
+    borderBottom: "none",
+    minWidth: "8.5rem",
+    verticalAlign: "middle",
+  },
+  overlayModal: {
+    position: "fixed",
+    inset: 0,
+    zIndex: 500,
+    backgroundColor: "rgba(0, 0, 0, 0.7)",
+    backdropFilter: "blur(2px)",
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: "1rem",
+  },
+  cajaModal: {
+    backgroundColor: "#ffffff",
+    color: "#111111",
+    padding: "1.5rem",
+    borderRadius: "0.65rem",
+    maxWidth: "34rem",
+    width: "100%",
+    boxShadow: "0 20px 45px rgba(0, 0, 0, 0.35)",
+    display: "flex",
+    flexDirection: "column",
+    gap: "0.75rem",
+  },
+  filaDetalle: {
+    margin: 0,
+    lineHeight: 1.45,
+    overflowWrap: "anywhere",
+  },
 };
-
-const estiloBotonPestana = () => ({
-  boxSizing: "border-box",
-  flex: "1 1 7.5rem",
-  minWidth: 0,
-  maxWidth: "100%",
-  minHeight: "2.85rem",
-  padding: "0.6rem 0.9rem",
-  fontSize: "clamp(0.92rem, 1.15vw, 1.05rem)",
-  display: "flex",
-  justifyContent: "center",
-  alignItems: "center",
-});
-
-const estiloBotonAccion = (color, texto) => ({
-  boxSizing: "border-box",
-  backgroundColor: color,
-  width: "100%",
-  maxWidth: "100%",
-  minWidth: 0,
-  minHeight: "3.25rem",
-  margin: 0,
-  padding: "0.7rem 0.9rem",
-  color: texto,
-  fontWeight: 700,
-  border: "none",
-  borderRadius: "0.45rem",
-  cursor: "pointer",
-  overflowWrap: "anywhere",
-});
-
-const estiloCeldaAccion = (color) => ({
-  boxSizing: "border-box",
-  backgroundColor: color,
-  padding: "0.35rem",
-  borderBottom: "none",
-  minWidth: 0,
-});
 
 const ListadoSeguros = ({
   redireccionarNuevoContrato,
@@ -118,6 +155,7 @@ const ListadoSeguros = ({
   const [modalAbierto, setModalAbierto] = useState(false);
   const [filaHover, setFilaHover] = useState(null);
   const [empresaHover, setEmpresaHover] = useState("");
+  const [eliminandoId, setEliminandoId] = useState(null);
 
   const [visualizarLocal, setVisualizarLocal] = useState(false);
   const [editarLocal, setEditarLocal] = useState([]);
@@ -127,6 +165,11 @@ const ListadoSeguros = ({
   const [weaActivaEliminarLocal, setWeaActivaEliminarLocal] = useState(false);
 
   const timerEliminarRef = useRef(null);
+  const loadingDataRef = useRef(loadingData);
+
+  useEffect(() => {
+    loadingDataRef.current = loadingData;
+  }, [loadingData]);
 
   // Fuente única de verdad: vistaActiva del padre (fallback a "seguros" si se monta directo)
   const pestanaActiva =
@@ -137,14 +180,15 @@ const ListadoSeguros = ({
         : "seguros";
 
   const esVistaGeneral = Boolean(
-    contenedorTabla?.classList.contains(styles.contenedorTablaGeneral),
+    contenedorTabla?.classList?.contains(styles.contenedorTablaGeneral),
   );
   const mostrarAcciones = !esVistaGeneral;
 
   const activarVisualizar = useCallback(
     (valor) => {
-      setVisualizarLocal(Boolean(valor));
-      setVisualizar?.(Boolean(valor));
+      const estado = Boolean(valor);
+      setVisualizarLocal(estado);
+      setVisualizar?.(estado);
     },
     [setVisualizar],
   );
@@ -242,23 +286,6 @@ const ListadoSeguros = ({
     salirHover();
   }, [isLoading, elementosFiltrados, salirHover]);
 
-  const loadingDataRef = useRef(loadingData);
-  useEffect(() => {
-    loadingDataRef.current = loadingData;
-  });
-
-  useEffect(() => {
-    const teclaPresionada = (event) => {
-      if (event.key !== "Enter" || modalAbierto) return;
-      const etiqueta = event.target?.tagName;
-      if (etiqueta === "BUTTON" || etiqueta === "TEXTAREA") return;
-      loadingDataRef.current?.();
-    };
-
-    document.body.addEventListener("keyup", teclaPresionada);
-    return () => document.body.removeEventListener("keyup", teclaPresionada);
-  }, [modalAbierto]);
-
   const cerrarModal = useCallback(() => {
     setModalAbierto(false);
     setDemandaSeleccionada(null);
@@ -267,130 +294,183 @@ const ListadoSeguros = ({
     salirHover();
   }, [activarVisualizar, activarEditar, salirHover]);
 
-  const obtenerDemanda = async (id) => {
-    const localMatch = (datosIniciales ?? []).find(
-      (item) =>
-        esDemandaSeguroValida(item) && Number(item.id_demanda) === Number(id),
-    );
-
-    try {
-      const { data } = await axios.get(`/API/ctss_demandas/${id}`);
-      const candidato = Array.isArray(data) ? data[0] : data;
-      if (candidato && esDemandaSeguroValida(candidato)) {
-        return candidato;
+  useEffect(() => {
+    const manejarTeclado = (event) => {
+      if (event.key === "Escape" && modalAbierto) {
+        cerrarModal();
+        return;
       }
-      return localMatch ?? null;
-    } catch {
-      return localMatch ?? null;
-    }
-  };
 
-  const verDemanda = async (id) => {
-    salirHover();
-    const demanda = await obtenerDemanda(id);
-    if (!demanda) return;
-    setDemandaSeleccionada(demanda);
-    activarVisualizar(true);
-    activarEditar([]);
-    activarEliminar([]);
-    setModalAbierto(true);
-  };
+      if (event.key !== "Enter" || modalAbierto) return;
+      const etiqueta = event.target?.tagName;
+      if (
+        etiqueta === "BUTTON" ||
+        etiqueta === "TEXTAREA" ||
+        etiqueta === "INPUT" ||
+        etiqueta === "SELECT"
+      ) {
+        return;
+      }
+      loadingDataRef.current?.();
+    };
 
-  const eliminarDemanda = async (id) => {
-    salirHover();
-    const demanda = await obtenerDemanda(id);
-    try {
-      await axios.delete(`/API/ctss_demandas/${id}`);
-    } catch (error) {
-      console.error("Error al eliminar demanda en API:", error);
-    }
+    document.addEventListener("keyup", manejarTeclado);
+    return () => document.removeEventListener("keyup", manejarTeclado);
+  }, [modalAbierto, cerrarModal]);
 
-    activarEliminar(demanda ? [demanda] : [{ id_demanda: id }]);
-    activarVisualizar(false);
-    activarEditar([]);
-    setDemandaSeleccionada(null);
-    setModalAbierto(false);
+  const obtenerDemanda = useCallback(
+    async (id) => {
+      const localMatch = (datosIniciales ?? []).find(
+        (item) =>
+          esDemandaSeguroValida(item) && Number(item.id_demanda) === Number(id),
+      );
 
-    setWeaActivaEliminarLocal(true);
-    setWeaActivaLocal(false);
-    setWeaActivaEditarLocal(false);
-    setWeaActivaEliminar?.(true);
-    setWeaActiva?.(false);
-    setWeaActivaEditar?.(false);
+      try {
+        const { data } = await axios.get(`/API/ctss_demandas/${id}`);
+        const candidato = Array.isArray(data) ? data[0] : data;
+        if (candidato && esDemandaSeguroValida(candidato)) {
+          return candidato;
+        }
+        return localMatch ?? null;
+      } catch {
+        return localMatch ?? null;
+      }
+    },
+    [datosIniciales],
+  );
 
-    if (timerEliminarRef.current) {
-      clearTimeout(timerEliminarRef.current);
-    }
-    timerEliminarRef.current = setTimeout(() => {
+  const verDemanda = useCallback(
+    async (id) => {
+      salirHover();
+      const demanda = await obtenerDemanda(id);
+      if (!demanda) return;
+      setDemandaSeleccionada(demanda);
+      activarVisualizar(true);
+      activarEditar([]);
       activarEliminar([]);
+      setModalAbierto(true);
+    },
+    [
+      salirHover,
+      obtenerDemanda,
+      activarVisualizar,
+      activarEditar,
+      activarEliminar,
+    ],
+  );
+
+  const eliminarDemanda = useCallback(
+    async (id) => {
+      if (eliminandoId !== null) return;
+      setEliminandoId(id);
+      salirHover();
+
+      const demanda = await obtenerDemanda(id);
+      try {
+        await axios.delete(`/API/ctss_demandas/${id}`);
+      } catch (error) {
+        console.error("Error al eliminar demanda en API:", error);
+      } finally {
+        setEliminandoId(null);
+      }
+
+      activarEliminar(demanda ? [demanda] : [{ id_demanda: id }]);
+      activarVisualizar(false);
+      activarEditar([]);
+      setDemandaSeleccionada(null);
+      setModalAbierto(false);
+
+      setWeaActivaEliminarLocal(true);
+      setWeaActivaLocal(false);
+      setWeaActivaEditarLocal(false);
+      setWeaActivaEliminar?.(true);
+      setWeaActiva?.(false);
+      setWeaActivaEditar?.(false);
+
+      if (timerEliminarRef.current) {
+        clearTimeout(timerEliminarRef.current);
+      }
+      timerEliminarRef.current = setTimeout(() => {
+        activarEliminar([]);
+        setWeaActivaEliminarLocal(false);
+        setWeaActivaEliminar?.(false);
+      }, 3000);
+
+      loadingDataRef.current?.();
+    },
+    [
+      eliminandoId,
+      salirHover,
+      obtenerDemanda,
+      activarEliminar,
+      activarVisualizar,
+      activarEditar,
+      setWeaActivaEliminar,
+      setWeaActiva,
+      setWeaActivaEditar,
+    ],
+  );
+
+  const entrarFila = useCallback(
+    (indice) => {
+      if (isLoading || modalAbierto) return;
+      const fila = elementosFiltrados[indice];
+      if (!fila) return;
+
+      setFilaHover(indice);
+      setEmpresaHover(fila.razon_social ?? "");
+      setWeaActivaLocal(true);
+      setWeaActivaEditarLocal(false);
       setWeaActivaEliminarLocal(false);
+      setWeaActiva?.(true);
+      setWeaActivaEditar?.(false);
       setWeaActivaEliminar?.(false);
-    }, 3000);
+    },
+    [
+      isLoading,
+      modalAbierto,
+      elementosFiltrados,
+      setWeaActiva,
+      setWeaActivaEditar,
+      setWeaActivaEliminar,
+    ],
+  );
 
-    loadingData?.();
-  };
+  const entrarAccion = useCallback(
+    (indice) => {
+      if (isLoading || modalAbierto) return;
+      const fila = elementosFiltrados[indice];
+      if (!fila) return;
 
-  const entrarFila = (indice) => {
-    if (isLoading || modalAbierto) return;
-    const fila = elementosFiltrados[indice];
-    if (!fila) return;
-
-    setFilaHover(indice);
-    setEmpresaHover(fila.razon_social ?? "");
-    setWeaActivaLocal(true);
-    setWeaActivaEditarLocal(false);
-    setWeaActivaEliminarLocal(false);
-    setWeaActiva?.(true);
-    setWeaActivaEditar?.(false);
-    setWeaActivaEliminar?.(false);
-  };
-
-  const entrarAccion = (indice) => {
-    if (isLoading || modalAbierto) return;
-    const fila = elementosFiltrados[indice];
-    if (!fila) return;
-
-    setEmpresaHover(fila.razon_social ?? "");
-    setWeaActivaEliminarLocal(true);
-    setWeaActivaLocal(false);
-    setWeaActivaEditarLocal(false);
-    setWeaActivaEliminar?.(true);
-    setWeaActiva?.(false);
-    setWeaActivaEditar?.(false);
-  };
+      setEmpresaHover(fila.razon_social ?? "");
+      setWeaActivaEliminarLocal(true);
+      setWeaActivaLocal(false);
+      setWeaActivaEditarLocal(false);
+      setWeaActivaEliminar?.(true);
+      setWeaActiva?.(false);
+      setWeaActivaEditar?.(false);
+    },
+    [
+      isLoading,
+      modalAbierto,
+      elementosFiltrados,
+      setWeaActivaEliminar,
+      setWeaActiva,
+      setWeaActivaEditar,
+    ],
+  );
 
   const tituloPrincipal =
     pestanaActiva === null
       ? "Demandas [General: Servicios y Seguros]"
       : "Demandas de Seguros";
 
-  const mensajeVacio = textFiltrado ? (
-    <p
-      style={{
-        margin: 0,
-        padding: "1rem",
-        fontSize: "clamp(1.1rem, 2vw, 1.75rem)",
-        overflowWrap: "anywhere",
-      }}
-    >
-      Sin Resultados Para: &quot;
-      {textFiltrado.length > 16
-        ? `${textFiltrado.substring(0, 16)}...`
-        : textFiltrado}
-      &quot;
-    </p>
-  ) : (
-    <p
-      style={{
-        margin: 0,
-        padding: "1rem",
-        fontSize: "clamp(1.1rem, 2vw, 1.75rem)",
-        overflowWrap: "anywhere",
-      }}
-    >
-      Sin Registro de Demandas en Seguros...
-    </p>
-  );
+  const textoSinRegistros = "Sin Registro de Demandas en Seguros...";
+
+  const textoFiltroRecortado =
+    textFiltrado.length > 24
+      ? `${textFiltrado.substring(0, 24)}...`
+      : textFiltrado;
 
   const activaVisualizar = Boolean(weaActiva || weaActivaLocal);
   const activaEditar = Boolean(weaActivaEditar || weaActivaEditarLocal);
@@ -428,57 +508,47 @@ const ListadoSeguros = ({
       />
 
       {(mostrarVisualizarModal || mostrarEditarModal) && (
-        <section
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 500,
-            backgroundColor: "rgba(0, 0, 0, 0.65)",
-            display: "flex",
-            justifyContent: "center",
-            alignItems: "center",
-            padding: "1rem",
-          }}
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="titulo-modal-seguro"
+          style={ESTILOS.overlayModal}
           onClick={cerrarModal}
         >
-          <section
-            style={{
-              backgroundColor: "#ffffff",
-              color: "#000000",
-              padding: "1.5rem",
-              borderRadius: "0.5rem",
-              maxWidth: "32rem",
-              width: "100%",
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 style={{ marginTop: 0 }}>
+          <div style={ESTILOS.cajaModal} onClick={(e) => e.stopPropagation()}>
+            <h2
+              id="titulo-modal-seguro"
+              style={{ margin: 0, fontSize: "1.25rem" }}
+            >
               {mostrarEditarModal ? "Editar" : "Detalle de"} Demanda #
               {demandaSeleccionada.id_demanda} —{" "}
               {demandaSeleccionada.razon_social}
             </h2>
-            <p>
-              <strong>Tipo:</strong> {demandaSeleccionada.tipo_contrato}
+            <p style={ESTILOS.filaDetalle}>
+              <strong>Tipo:</strong>{" "}
+              {obtenerValorColumna(demandaSeleccionada, "tipo_contrato")}
             </p>
-            <p>
-              <strong>Motivo:</strong> {demandaSeleccionada.motivo_demanda}
+            <p style={ESTILOS.filaDetalle}>
+              <strong>Motivo:</strong>{" "}
+              {obtenerValorColumna(demandaSeleccionada, "motivo_demanda")}
             </p>
-            <p>
-              <strong>Estado:</strong> {demandaSeleccionada.estado_demanda}
+            <p style={ESTILOS.filaDetalle}>
+              <strong>Estado:</strong>{" "}
+              {obtenerValorColumna(demandaSeleccionada, "estado_demanda")}
             </p>
-            <p>
+            <p style={ESTILOS.filaDetalle}>
               <strong>Fecha de emisión:</strong>{" "}
               {obtenerValorColumna(demandaSeleccionada, "fecha_emision")}
             </p>
             <button
               type="button"
-              style={estiloBotonAccion("#fde105", "#000000")}
+              style={ESTILOS.botonAccion({ bg: "#fde105", color: "#000000" })}
               onClick={cerrarModal}
             >
               Cerrar
             </button>
-          </section>
-        </section>
+          </div>
+        </div>
       )}
 
       <section className={styles.contenedorGeneral}>
@@ -505,7 +575,7 @@ const ListadoSeguros = ({
             </section>
 
             <section className={styles.contenedorActualizador}>
-              <section
+              <div
                 style={{
                   boxSizing: "border-box",
                   display: "flex",
@@ -519,12 +589,14 @@ const ListadoSeguros = ({
                   style={{
                     margin: 0,
                     padding: 0,
+                    fontSize: "0.92rem",
+                    opacity: 0.9,
                     minWidth: 0,
                     maxWidth: "100%",
                     overflowWrap: "anywhere",
                   }}
                 >
-                  Recargue la Lista Presionando Enter.
+                  Recargue la lista presionando Enter.
                 </p>
                 <button
                   type="button"
@@ -538,14 +610,16 @@ const ListadoSeguros = ({
                     justifyContent: "center",
                     alignItems: "center",
                   }}
-                  onClick={loadingData}
+                  onClick={() => loadingDataRef.current?.()}
                 >
                   Actualizar Lista de Demandas
                 </button>
-              </section>
+              </div>
 
               {mostrarAcciones && botones && (
-                <section
+                <div
+                  role="tablist"
+                  aria-label="Filtrar demandas por categoría"
                   style={{
                     boxSizing: "border-box",
                     display: "flex",
@@ -554,35 +628,39 @@ const ListadoSeguros = ({
                     justifyContent: "center",
                     gap: "0.75rem 1rem",
                     minWidth: 0,
-                    width: "20%",
+                    flex: "1 1 14rem",
                     maxWidth: "100%",
                   }}
                 >
                   <button
                     type="button"
+                    role="tab"
+                    aria-selected={pestanaActiva === "servicios"}
                     className={`${styles.boton} ${
                       pestanaActiva === "servicios"
                         ? styles.botonPestanaActiva
                         : ""
                     }`}
-                    style={estiloBotonPestana()}
+                    style={ESTILOS.pestana(pestanaActiva === "servicios")}
                     onClick={() => alternarPestana("servicios")}
                   >
                     Servicios
                   </button>
                   <button
                     type="button"
+                    role="tab"
+                    aria-selected={pestanaActiva === "seguros"}
                     className={`${styles.boton} ${
                       pestanaActiva === "seguros"
                         ? styles.botonPestanaActiva
                         : ""
                     }`}
-                    style={estiloBotonPestana()}
+                    style={ESTILOS.pestana(pestanaActiva === "seguros")}
                     onClick={() => alternarPestana("seguros")}
                   >
                     Seguros
                   </button>
-                </section>
+                </div>
               )}
 
               <BuscadorDemandasSeguros textosFiltrados={setTextosFiltrados} />
@@ -593,6 +671,7 @@ const ListadoSeguros = ({
                 style={{
                   margin: "0.5rem 0 0 0",
                   padding: 0,
+                  fontWeight: 600,
                   maxWidth: "100%",
                   minWidth: 0,
                   overflowWrap: "anywhere",
@@ -602,35 +681,35 @@ const ListadoSeguros = ({
               </p>
             )}
 
-            <section
+            <div
               style={{
                 boxSizing: "border-box",
                 position: "relative",
                 display: "flex",
                 flexDirection: "column",
-                justifyContent: "center",
-                alignItems: "center",
                 width: "100%",
                 maxWidth: "100%",
                 minWidth: 0,
+                overflowX: "auto",
+                borderRadius: "0.5rem",
               }}
             >
               {isLoading && (
-                <section
+                <div
                   style={{
                     boxSizing: "border-box",
                     position: "absolute",
-                    inset: "0px",
-                    zIndex: "20",
+                    inset: 0,
+                    zIndex: 20,
                     display: "flex",
                     justifyContent: "center",
+                    alignItems: "center",
                     width: "100%",
-                    minWidth: "0px",
                     backgroundColor: "rgba(0, 0, 0, 0.78)",
                   }}
                 >
                   <LoadingLista />
-                </section>
+                </div>
               )}
 
               <table className={`tabla ${styles.tabla}`}>
@@ -656,52 +735,64 @@ const ListadoSeguros = ({
 
                 <tbody className={`${styles.tbody} ${styles.cuerpoTabla}`}>
                   {hayFilas
-                    ? elementosFiltrados.map((demanda, indice) => (
-                        <tr
-                          className={styles.tr}
-                          key={demanda.id_demanda}
-                          style={{ cursor: "pointer" }}
-                          onClick={() => verDemanda(demanda.id_demanda)}
-                        >
-                          {COLUMNAS.map(({ campo }) => (
-                            <td
-                              key={campo}
-                              className={`${styles.td} ${styles.borderNoneTd}`}
-                              onMouseEnter={() => entrarFila(indice)}
-                              onMouseLeave={salirHover}
-                              style={{
-                                ...estiloCelda,
-                                backgroundColor:
-                                  filaHover === indice
-                                    ? "#eeeeee45"
-                                    : "transparent",
-                              }}
-                            >
-                              {obtenerValorColumna(demanda, campo)}
-                            </td>
-                          ))}
+                    ? elementosFiltrados.map((demanda, indice) => {
+                        const estaEliminando =
+                          Number(eliminandoId) === Number(demanda.id_demanda);
 
-                          {mostrarAcciones && (
-                            <td
-                              className={`${styles.td} ${styles.borderNoneTd}`}
-                              style={estiloCeldaAccion("#ff0000")}
-                              onMouseEnter={() => entrarAccion(indice)}
-                              onMouseLeave={salirHover}
-                            >
-                              <button
-                                type="button"
-                                style={estiloBotonAccion("#ff0000", "#000000")}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  eliminarDemanda(demanda.id_demanda);
+                        return (
+                          <tr
+                            className={styles.tr}
+                            key={demanda.id_demanda}
+                            style={{ cursor: "pointer" }}
+                            onClick={() => verDemanda(demanda.id_demanda)}
+                          >
+                            {COLUMNAS.map(({ campo }) => (
+                              <td
+                                key={campo}
+                                className={`${styles.td} ${styles.borderNoneTd}`}
+                                onMouseEnter={() => entrarFila(indice)}
+                                onMouseLeave={salirHover}
+                                style={{
+                                  ...ESTILOS.celda,
+                                  backgroundColor:
+                                    filaHover === indice
+                                      ? "rgba(253, 225, 5, 0.16)"
+                                      : "transparent",
                                 }}
                               >
-                                Eliminar Demanda
-                              </button>
-                            </td>
-                          )}
-                        </tr>
-                      ))
+                                {obtenerValorColumna(demanda, campo)}
+                              </td>
+                            ))}
+
+                            {mostrarAcciones && (
+                              <td
+                                className={`${styles.td} ${styles.borderNoneTd}`}
+                                style={ESTILOS.celdaAccion}
+                                onMouseEnter={() => entrarAccion(indice)}
+                                onMouseLeave={salirHover}
+                              >
+                                <button
+                                  type="button"
+                                  disabled={estaEliminando}
+                                  style={ESTILOS.botonAccion({
+                                    bg: "#d92d20",
+                                    color: "#ffffff",
+                                    disabled: estaEliminando,
+                                  })}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    eliminarDemanda(demanda.id_demanda);
+                                  }}
+                                >
+                                  {estaEliminando
+                                    ? "Eliminando..."
+                                    : "Eliminar Demanda"}
+                                </button>
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })
                     : !isLoading && (
                         <tr>
                           <td
@@ -711,16 +802,20 @@ const ListadoSeguros = ({
                             style={{
                               textAlign: "center",
                               minHeight: "10rem",
+                              padding: "1.5rem 1rem",
+                              fontSize: "clamp(1.05rem, 1.8vw, 1.5rem)",
                               overflowWrap: "anywhere",
                             }}
                           >
-                            {mensajeVacio}
+                            {textFiltrado
+                              ? `Sin Resultados Para: "${textoFiltroRecortado}"`
+                              : textoSinRegistros}
                           </td>
                         </tr>
                       )}
                 </tbody>
               </table>
-            </section>
+            </div>
           </section>
         </section>
       </section>

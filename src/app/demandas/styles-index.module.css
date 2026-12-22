@@ -147,8 +147,6 @@
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 1.35rem;
-  width: 100%;
-  max-width: 96rem;
   min-width: 0;
   padding: 0;
   border-radius: 20px;
@@ -164,7 +162,7 @@
   flex: 1.45 1 28rem;
   max-width: 100%;
   top: 6rem;
-  position: sticky;
+  z-index: 1;
   min-width: 0;
 }
 

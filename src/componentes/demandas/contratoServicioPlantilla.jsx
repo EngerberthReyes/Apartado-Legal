@@ -369,8 +369,8 @@ const ContratoServicioPlantilla = ({
                   src={contratoPrincipal.firma_representante_legal}
                   alt="Firma del Representante Legal"
                   title="Firma del Representante Legal"
-                  width={350}
-                  height={350}
+                  width={240}
+                  height={240}
                   style={{
                     borderRadius: "0.5rem",
                     boxShadow:
@@ -393,8 +393,8 @@ const ContratoServicioPlantilla = ({
                   src={contratoPrincipal.firma_paquete_turistico}
                   alt="Firma de Nuestra Empresa Turística"
                   title="Firma de Nuestra Empresa Turística"
-                  width={350}
-                  height={350}
+                  width={240}
+                  height={240}
                   style={{
                     borderRadius: "0.5rem",
                     boxShadow:

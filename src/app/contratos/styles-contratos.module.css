@@ -372,13 +372,15 @@
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
 }
 
+/*
 .tabla .tr:last-of-type .td:first-of-type {
   border-bottom-left-radius: 10px;
 }
-
+  
 .tabla .tr:last-of-type .td:last-of-type {
   border-bottom-right-radius: 10px;
 }
+*/
 
 .tabla .th {
   border-top: none;

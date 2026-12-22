@@ -13,6 +13,154 @@ const formatearFechaCorta = (fecha) => {
   return String(fecha).split("T")[0];
 };
 
+const ui = {
+  modalShell: {
+    position: "relative",
+    width: "min(960px, 95vw)",
+    maxHeight: "90vh",
+    margin: "auto",
+    overflow: "auto",
+    borderRadius: "18px",
+    backgroundColor: "#0c1220",
+    color: "#f1f5f9",
+    border: "1px solid #1e293b",
+    boxShadow: "0 24px 60px rgba(0, 0, 0, 0.55)",
+    padding: "1.5rem",
+  },
+  closeBtn: {
+    position: "sticky",
+    top: "0.25rem",
+    float: "right",
+    zIndex: 30,
+    width: "42px",
+    height: "42px",
+    borderRadius: "999px",
+    border: "1px solid #334155",
+    backgroundColor: "#111827ee",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    cursor: "pointer",
+    padding: 0,
+  },
+  headerBox: {
+    padding: "1.25rem 1.4rem",
+    borderRadius: "14px",
+    background: "linear-gradient(135deg, #172554 0%, #0f172a 100%)",
+    border: "1px solid #2563eb55",
+    marginBottom: "1.25rem",
+  },
+  title: {
+    margin: 0,
+    fontSize: "1.4rem",
+    fontWeight: 700,
+    color: "#ffffff",
+  },
+  metaRow: {
+    display: "flex",
+    flexWrap: "wrap",
+    gap: "0.6rem",
+    marginTop: "0.65rem",
+  },
+  metaBadge: {
+    padding: "0.25rem 0.7rem",
+    borderRadius: "999px",
+    fontSize: "0.8rem",
+    fontWeight: 600,
+    backgroundColor: "#1e293b",
+    color: "#cbd5e1",
+    border: "1px solid #334155",
+  },
+  card: {
+    padding: "1.2rem 1.35rem",
+    borderRadius: "14px",
+    backgroundColor: "#111827",
+    border: "1px solid #1f2937",
+    marginBottom: "1rem",
+    display: "flex",
+    flexDirection: "column",
+    gap: "0.75rem",
+  },
+  cardTitle: {
+    margin: 0,
+    fontSize: "1.02rem",
+    fontWeight: 600,
+    color: "#f8fafc",
+    paddingBottom: "0.5rem",
+    borderBottom: "1px solid #1f2937",
+  },
+  currentLabel: {
+    margin: 0,
+    fontSize: "0.9rem",
+    color: "#94a3b8",
+  },
+  currentValue: {
+    color: "#e2e8f0",
+    fontWeight: 600,
+  },
+  input: {
+    backgroundColor: "#060913",
+    color: "#ffffff",
+    border: "1px solid #334155",
+    borderRadius: "8px",
+    padding: "0.5rem 0.75rem",
+    fontSize: "0.95rem",
+    width: "min(100%, 24rem)",
+    outline: "none",
+  },
+  gridTwo: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+    gap: "1rem",
+  },
+  error: {
+    margin: 0,
+    fontSize: "0.85rem",
+    color: "#fca5a5",
+  },
+  actions: {
+    display: "flex",
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
+    gap: "0.9rem",
+    marginTop: "1.25rem",
+  },
+  btnCancel: {
+    padding: "0.7rem 1.35rem",
+    borderRadius: "10px",
+    backgroundColor: "#1e293b",
+    color: "#f8fafc",
+    border: "1px solid #475569",
+    fontWeight: 600,
+    cursor: "pointer",
+  },
+  btnSave: {
+    padding: "0.7rem 1.5rem",
+    borderRadius: "10px",
+    backgroundColor: "#16a34a",
+    color: "#ffffff",
+    border: "none",
+    fontWeight: 700,
+    cursor: "pointer",
+  },
+  deleteBox: {
+    maxWidth: "520px",
+    margin: "auto",
+    padding: "1.35rem 1.6rem",
+    borderRadius: "14px",
+    backgroundColor: "#111827",
+    border: "1px solid #22c55e66",
+    boxShadow: "0 18px 40px rgba(0, 0, 0, 0.5)",
+    textAlign: "center",
+  },
+  deleteTitle: {
+    margin: 0,
+    fontSize: "1.1rem",
+    fontWeight: 600,
+    color: "#bbf7d0",
+  },
+};
+
 const VisualizarContrato = ({
   visualizar,
   elementoSeleccionado = [],
@@ -49,34 +197,30 @@ const VisualizarContrato = ({
         <section
           key={datosGet.id_contrato ?? `vis-${index}`}
           className={`animate__animated ${styleContenedorFixed.sectionFixed} animate__fadeInUp`}
-          style={{ display: "flex", flexDirection: "column" }}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
         >
           <section
-            style={{
-              position: "relative",
-              height: "90vh",
-              overflow: "auto",
-            }}
-            className={`${styleContenedorFixed.sectionDisplay} ${styleContenedorFixed.imagenCentro} animate__animated animate__fadeInDown`}
+            style={ui.modalShell}
+            className={`${styleContenedorFixed.sectionDisplay} ${styleContenedorFixed.imagenCentro} animate__animated animate__fadeInUp`}
           >
-            <section
-              style={{
-                position: "absolute",
-                zIndex: 20,
-                top: "1rem",
-                right: "1rem",
-              }}
+            <button
+              type="button"
+              onClick={handleClick}
+              style={ui.closeBtn}
+              title="Cerrar Visualización de Contratos [Atajo: Esc o Escape]"
+              aria-label="Cerrar Visualización de Contratos"
             >
               <Image
-                title="Cerrar Visualización de Contratos [Atajo: Esc o Escape]"
                 src="/IMG/Banner/x.png"
-                width={46}
-                height={46}
-                style={{ cursor: "pointer" }}
-                alt="Cerrar Visualización de Contratos"
-                onClick={handleClick}
+                width={22}
+                height={22}
+                alt="Cerrar"
               />
-            </section>
+            </button>
 
             <section
               className={`${styleContenedorFixed.informContenedor} ${styleContenedorFixed.especialMente}`}
@@ -185,207 +329,246 @@ const EditarContrato = ({
         <section
           key={datosGet.id_contrato ?? `edit-${index}`}
           className={`animate__animated ${styleContenedorFixed.sectionFixed} animate__fadeInUp`}
-          style={{ display: "flex" }}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
         >
           <section
-            style={{
-              position: "relative",
-              height: "94vh",
-              overflow: "auto",
-            }}
+            style={ui.modalShell}
             className={`${styleContenedorFixed.sectionDisplay} ${styleContenedorFixed.imagenCentro} animate__animated animate__fadeInUp`}
           >
-            <section
-              style={{
-                position: "absolute",
-                zIndex: 20,
-                top: "1rem",
-                right: "1rem",
-              }}
+            <button
+              type="button"
+              onClick={handleClick}
+              style={ui.closeBtn}
+              title="Cerrar Edición de Contratos"
+              aria-label="Cerrar Edición de Contratos"
             >
               <Image
-                title="Cerrar Edición de Contratos"
                 src="/IMG/Banner/x.png"
-                width={46}
-                height={46}
-                style={{ cursor: "pointer" }}
-                alt="Cerrar Edición de Contratos"
-                onClick={handleClick}
+                width={22}
+                height={22}
+                alt="Cerrar"
               />
-            </section>
+            </button>
 
             <section
               className={`${styleContenedorFixed.informContenedor} ${styleContenedorFixed.especialMente}`}
             >
               <section
-                style={{ width: "99%" }}
                 className={`${styleContenedorFixed.contenedor} animate__animated animate__fadeInUp`}
               >
-                <form onSubmit={handleSubmit(onSubmit)}>
-                  <section>
-                    <h2 style={{ marginBottom: "1rem" }}>
-                      Edición de Contratos {`➡ ${datosGet.razon_social ?? ""}`}
-                    </h2>
-                    <h2 style={{ marginBottom: "1rem" }}>
-                      Tipo de Contrato {`➡ ${datosGet.tipo_contrato ?? ""}`}
-                    </h2>
+                <form onSubmit={handleSubmit(onSubmit)} noValidate>
+                  <header style={ui.headerBox}>
+                    <h2 style={ui.title}>Edición de Contrato</h2>
+                    <div style={ui.metaRow}>
+                      <span style={ui.metaBadge}>
+                        Empresa: {datosGet.razon_social ?? "No especificada"}
+                      </span>
+                      <span style={ui.metaBadge}>
+                        Tipo: {datosGet.tipo_contrato ?? "No especificado"}
+                      </span>
+                    </div>
+                  </header>
 
-                    <section>
-                      <p className={stylesContrato.p}>
-                        Cantidad de Personas Estipulada en el Contrato Actual:{" "}
+                  <section style={ui.card}>
+                    <h3 style={ui.cardTitle}>Capacidad</h3>
+                    <p className={stylesContrato.p} style={ui.currentLabel}>
+                      Cantidad actual:{" "}
+                      <span style={ui.currentValue}>
                         {datosGet.cantidad_persona ?? "No especificada"}
+                      </span>
+                    </p>
+                    <input
+                      style={ui.input}
+                      placeholder="Nueva cantidad de personas"
+                      className={stylesContrato.inputTexto}
+                      type="number"
+                      min="0"
+                      {...register("cantidad_persona", {
+                        required: "Introduzca la Cantidad de Personas",
+                      })}
+                    />
+                    {errors.cantidad_persona && (
+                      <p className={stylesContrato.errorInput} style={ui.error}>
+                        {errors.cantidad_persona.message}
                       </p>
-                      <input
-                        style={{ width: "min(100%, 30rem)" }}
-                        placeholder="Introduzca una Nueva Cantidad de Personas"
-                        className={stylesContrato.inputTexto}
-                        type="number"
-                        min="0"
-                        {...register("cantidad_persona", {
-                          required: "Introduzca la Cantidad de Personas",
-                        })}
-                      />
-                      {errors.cantidad_persona && (
-                        <p className={stylesContrato.errorInput}>
-                          {errors.cantidad_persona.message}
-                        </p>
-                      )}
-                    </section>
-
-                    <section
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        rowGap: "1rem",
-                        margin: "1rem 0",
-                      }}
-                    >
-                      <p className={stylesContrato.p}>
-                        Tipo de Método de Pago y Costo del Servicio Estipulados
-                        en el Contrato Actualmente:
-                      </p>
-                      <p className={stylesContrato.p}>
-                        Tipo de Método de Pago Actual:{" "}
-                        {datosGet.tipo_pago ?? "No especificado"}
-                      </p>
-                      <select
-                        style={{ width: "min(100%, 16rem)" }}
-                        {...register("id_metodo_pago", { required: true })}
-                        className={stylesContrato.opciones}
-                      >
-                        <option value={2}>Transferencia</option>
-                        <option value={1}>Divisas</option>
-                      </select>
-
-                      <p className={stylesContrato.p}>
-                        Costo del Servicio Actual: {datosGet.costo ?? "0"}
-                      </p>
-                      <input
-                        placeholder="Introduzca un Nuevo Valor del Costo del Servicio"
-                        className={stylesContrato.inputTexto}
-                        type="number"
-                        min="0"
-                        style={{ width: "min(100%, 34rem)" }}
-                        {...register("costo", {
-                          required: "Introduzca el Costo del Servicio",
-                        })}
-                      />
-                      {errors.costo && (
-                        <p className={stylesContrato.errorInput}>
-                          {errors.costo.message}
-                        </p>
-                      )}
-                    </section>
-
-                    <section style={{ marginBottom: "1rem" }}>
-                      <p className={stylesContrato.p}>
-                        Fecha de Inicio Estipulada en el Contrato Actual:{" "}
-                        {formatearFechaCorta(datosGet.fecha_inicio) ||
-                          "No especificada"}
-                      </p>
-                      <input
-                        id="fecha_inicio"
-                        className={stylesContrato.inputTexto}
-                        {...register("fecha_inicio", {
-                          required: "Introduzca la Fecha de Inicio",
-                          validate: {
-                            fechaMenor: (valor) => {
-                              if (!fechaFin || !valor) return true;
-                              return (
-                                new Date(valor) <= new Date(fechaFin) ||
-                                "La fecha de inicio no puede ser mayor que la fecha de fin"
-                              );
-                            },
-                          },
-                        })}
-                        min={fechaActual || undefined}
-                        type="date"
-                      />
-                      {errors.fecha_inicio && (
-                        <p className={stylesContrato.errorInput}>
-                          {errors.fecha_inicio.message}
-                        </p>
-                      )}
-
-                      <p className={stylesContrato.p}>
-                        Fecha de Fin Estipulado en el Contrato Actual:{" "}
-                        {formatearFechaCorta(datosGet.fecha_fin) ||
-                          "No especificada"}
-                      </p>
-                      <input
-                        id="fecha_fin"
-                        className={stylesContrato.inputTexto}
-                        {...register("fecha_fin", {
-                          required: "Introduzca la Fecha de Fin",
-                          validate: {
-                            fechaMayor: (valor) => {
-                              if (!fechaInicio || !valor) return true;
-                              return (
-                                new Date(valor) >= new Date(fechaInicio) ||
-                                "La fecha de fin no puede ser menor que la fecha de inicio"
-                              );
-                            },
-                          },
-                        })}
-                        min={fechaActual || undefined}
-                        type="date"
-                      />
-                      {errors.fecha_fin && (
-                        <p className={stylesContrato.errorInput}>
-                          {errors.fecha_fin.message}
-                        </p>
-                      )}
-                    </section>
-
-                    <section
-                      style={{
-                        width: "100%",
-                        display: "flex",
-                        flexWrap: "wrap",
-                        alignItems: "center",
-                        gap: "2rem",
-                        marginTop: "2rem",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <button
-                        className={`${stylesContrato.boton} ${stylesContrato.botonHoverVerde}`}
-                        style={{ textAlign: "center", width: "14rem" }}
-                        type="submit"
-                        disabled={isSubmitting}
-                      >
-                        {isSubmitting ? "Guardando..." : "Guardar Cambios"}
-                      </button>
-                      <button
-                        type="button"
-                        className={`${stylesContrato.boton} ${stylesContrato.botonHoverRojo}`}
-                        style={{ textAlign: "center", width: "14rem" }}
-                        onClick={handleClick}
-                      >
-                        Cancelar Cambios
-                      </button>
-                    </section>
+                    )}
                   </section>
+
+                  <section style={ui.card}>
+                    <h3 style={ui.cardTitle}>Forma de Pago y Costo</h3>
+                    <div style={ui.gridTwo}>
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "0.5rem",
+                        }}
+                      >
+                        <p className={stylesContrato.p} style={ui.currentLabel}>
+                          Método actual:{" "}
+                          <span style={ui.currentValue}>
+                            {datosGet.tipo_pago ?? "No especificado"}
+                          </span>
+                        </p>
+                        <select
+                          style={ui.input}
+                          {...register("id_metodo_pago", { required: true })}
+                          className={stylesContrato.opciones}
+                        >
+                          <option value={2}>Transferencia</option>
+                          <option value={1}>Divisas</option>
+                        </select>
+                      </div>
+
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "0.5rem",
+                        }}
+                      >
+                        <p className={stylesContrato.p} style={ui.currentLabel}>
+                          Costo actual:{" "}
+                          <span style={ui.currentValue}>
+                            {datosGet.costo ?? "0"} $
+                          </span>
+                        </p>
+                        <input
+                          placeholder="Nuevo costo del servicio"
+                          className={stylesContrato.inputTexto}
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          style={ui.input}
+                          {...register("costo", {
+                            required: "Introduzca el Costo del Servicio",
+                          })}
+                        />
+                        {errors.costo && (
+                          <p
+                            className={stylesContrato.errorInput}
+                            style={ui.error}
+                          >
+                            {errors.costo.message}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </section>
+
+                  <section style={ui.card}>
+                    <h3 style={ui.cardTitle}>Vigencia</h3>
+                    <div style={ui.gridTwo}>
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "0.5rem",
+                        }}
+                      >
+                        <p className={stylesContrato.p} style={ui.currentLabel}>
+                          Inicio actual:{" "}
+                          <span style={ui.currentValue}>
+                            {formatearFechaCorta(datosGet.fecha_inicio) ||
+                              "No especificada"}
+                          </span>
+                        </p>
+                        <input
+                          id="fecha_inicio"
+                          style={ui.input}
+                          className={stylesContrato.inputTexto}
+                          {...register("fecha_inicio", {
+                            required: "Introduzca la Fecha de Inicio",
+                            validate: {
+                              fechaMenor: (valor) => {
+                                if (!fechaFin || !valor) return true;
+                                return (
+                                  new Date(valor) <= new Date(fechaFin) ||
+                                  "La fecha de inicio no puede ser mayor que la fecha de fin"
+                                );
+                              },
+                            },
+                          })}
+                          min={fechaActual || undefined}
+                          type="date"
+                        />
+                        {errors.fecha_inicio && (
+                          <p
+                            className={stylesContrato.errorInput}
+                            style={ui.error}
+                          >
+                            {errors.fecha_inicio.message}
+                          </p>
+                        )}
+                      </div>
+
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "0.5rem",
+                        }}
+                      >
+                        <p className={stylesContrato.p} style={ui.currentLabel}>
+                          Fin actual:{" "}
+                          <span style={ui.currentValue}>
+                            {formatearFechaCorta(datosGet.fecha_fin) ||
+                              "No especificada"}
+                          </span>
+                        </p>
+                        <input
+                          id="fecha_fin"
+                          style={ui.input}
+                          className={stylesContrato.inputTexto}
+                          {...register("fecha_fin", {
+                            required: "Introduzca la Fecha de Fin",
+                            validate: {
+                              fechaMayor: (valor) => {
+                                if (!fechaInicio || !valor) return true;
+                                return (
+                                  new Date(valor) >= new Date(fechaInicio) ||
+                                  "La fecha de fin no puede ser menor que la fecha de inicio"
+                                );
+                              },
+                            },
+                          })}
+                          min={fechaActual || undefined}
+                          type="date"
+                        />
+                        {errors.fecha_fin && (
+                          <p
+                            className={stylesContrato.errorInput}
+                            style={ui.error}
+                          >
+                            {errors.fecha_fin.message}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </section>
+
+                  <div style={ui.actions}>
+                    <button
+                      type="button"
+                      className={`${stylesContrato.boton} ${stylesContrato.botonHoverRojo}`}
+                      style={ui.btnCancel}
+                      onClick={handleClick}
+                    >
+                      Cancelar Cambios
+                    </button>
+                    <button
+                      className={`${stylesContrato.boton} ${stylesContrato.botonHoverVerde}`}
+                      style={ui.btnSave}
+                      type="submit"
+                      disabled={isSubmitting}
+                    >
+                      {isSubmitting ? "Guardando..." : "Guardar Cambios"}
+                    </button>
+                  </div>
                 </form>
               </section>
             </section>
@@ -410,20 +593,21 @@ const EliminarContrato = ({ eliminar = [], especialActivo }) => {
         return (
           <section
             key={datosGet?.id_contrato ?? `elim-${index}`}
-            style={{
-              width: nombreEmpresa.length < 16 ? "auto" : undefined,
-              zIndex: 400,
-            }}
+            style={{ zIndex: 400 }}
             className={`animate__animated ${styleContenedorFixed.sectionEliminar} animate__fadeInUp`}
           >
             <section
               className={`${styleContenedorFixed.sectionInformacionEliminar} ${styleContenedorFixed.especialMente}`}
             >
               <section
+                style={ui.deleteBox}
                 className={`${styleContenedorFixed.contenedor} animate__animated`}
               >
-                <h2 className={styleContenedorFixed.tituloSection}>
-                  {nombreEmpresa} Se Ha Eliminado Exitosamente.
+                <h2
+                  className={styleContenedorFixed.tituloSection}
+                  style={ui.deleteTitle}
+                >
+                  {nombreEmpresa} se ha eliminado exitosamente.
                 </h2>
               </section>
             </section>

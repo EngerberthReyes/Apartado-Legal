@@ -9,6 +9,147 @@ const obtenerFechaCorta = (fecha) => {
   return String(fecha).split("T")[0];
 };
 
+const ui = {
+  documento: {
+    maxWidth: "920px",
+    margin: "0 auto",
+    padding: "1.35rem",
+    borderRadius: "18px",
+    backgroundColor: "#0c1220",
+    color: "#f1f5f9",
+    border: "1px solid #1e293b",
+    boxShadow: "0 20px 50px rgba(0, 0, 0, 0.45)",
+    display: "flex",
+    flexDirection: "column",
+    gap: "1.15rem",
+  },
+  hero: {
+    padding: "1.45rem",
+    borderRadius: "14px",
+    background: "linear-gradient(135deg, #172554 0%, #0f172a 100%)",
+    border: "1px solid #2563eb55",
+    textAlign: "center",
+    display: "flex",
+    flexDirection: "column",
+    gap: "0.45rem",
+  },
+  title: {
+    margin: 0,
+    fontSize: "1.55rem",
+    fontWeight: 700,
+    color: "#ffffff",
+  },
+  subtitle: {
+    margin: 0,
+    fontSize: "1.1rem",
+    fontWeight: 600,
+    color: "#93c5fd",
+  },
+  card: {
+    padding: "1.2rem 1.35rem",
+    borderRadius: "14px",
+    backgroundColor: "#111827",
+    border: "1px solid #1f2937",
+    display: "flex",
+    flexDirection: "column",
+    gap: "0.75rem",
+  },
+  cardTitle: {
+    margin: 0,
+    fontSize: "1.05rem",
+    fontWeight: 600,
+    color: "#f8fafc",
+    paddingBottom: "0.5rem",
+    borderBottom: "1px solid #1f2937",
+  },
+  row: {
+    margin: 0,
+    lineHeight: 1.6,
+    color: "#e2e8f0",
+    wordBreak: "break-word",
+  },
+  list: {
+    margin: 0,
+    padding: 0,
+    listStylePosition: "inside",
+    display: "flex",
+    flexDirection: "column",
+    gap: "0.45rem",
+    color: "#cbd5e1",
+    lineHeight: 1.55,
+  },
+  signaturesRow: {
+    display: "flex",
+    flexDirection: "row",
+    flexWrap: "nowrap",
+    alignItems: "stretch",
+    gap: "1.2rem",
+    width: "100%",
+    overflowX: "auto",
+  },
+  sigCol: {
+    flex: "1 1 0",
+    minWidth: "220px",
+    padding: "1.1rem",
+    borderRadius: "12px",
+    backgroundColor: "#0b1120",
+    border: "1px solid #1e293b",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "0.85rem",
+    textAlign: "center",
+  },
+  sigBox: {
+    width: "100%",
+    minHeight: "140px",
+    borderRadius: "10px",
+    backgroundColor: "#ffffff",
+    padding: "0.65rem",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sigPlaceholder: {
+    color: "#64748b",
+    fontSize: "0.88rem",
+  },
+  sigLabel: {
+    margin: 0,
+    fontSize: "0.95rem",
+    fontWeight: 600,
+    color: "#e2e8f0",
+  },
+  actions: {
+    maxWidth: "920px",
+    margin: "1.25rem auto 0",
+    display: "flex",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: "0.9rem",
+  },
+  btnClose: {
+    padding: "0.7rem 1.35rem",
+    borderRadius: "10px",
+    backgroundColor: "#1e293b",
+    color: "#f8fafc",
+    border: "1px solid #475569",
+    fontWeight: 600,
+    cursor: "pointer",
+  },
+  btnPrint: {
+    padding: "0.7rem 1.5rem",
+    borderRadius: "10px",
+    backgroundColor: "#1d4ed8",
+    color: "#ffffff",
+    border: "none",
+    fontWeight: 700,
+    cursor: "pointer",
+  },
+};
+
 const ContratoSeguroPlantilla = ({
   servicios = [],
   especialActivo,
@@ -71,55 +212,56 @@ const ContratoSeguroPlantilla = ({
         className={`contratoServicio ${stylesContrato.contenedorInformacion} ${
           especialActivo ? "" : stylesContrato.desaparecerContenedor
         }`}
+        style={ui.documento}
         id="imprimirContratoSeguro"
       >
-        <section className={stylesContrato.contenedorTitulo}>
-          <h1
-            className={stylesContrato.tituloHeader}
-            style={{ marginTop: "0px", textAlign: "center", width: "100%" }}
-          >
+        <header className={stylesContrato.contenedorTitulo} style={ui.hero}>
+          <h1 className={stylesContrato.tituloHeader} style={ui.title}>
             Contrato de Seguro
           </h1>
-        </section>
-
-        <section className={stylesContrato.contenedorTitulo}>
-          <h2 style={{ textAlign: "center", width: "100%" }}>
+          <h2 style={ui.subtitle}>
             {contratoPrincipal.razon_social || "Razón social no disponible"}
           </h2>
-        </section>
+        </header>
 
-        <section className={stylesContrato.sectionParteUno}>
-          <h2 className={stylesContrato.tituloHeader}>
+        <section className={stylesContrato.sectionParteUno} style={ui.card}>
+          <h2 className={stylesContrato.tituloHeader} style={ui.cardTitle}>
             Identificación de las Partes
           </h2>
-          <p className={stylesContrato.p}>
-            Prestador de Seguros:{" "}
-            {contratoPrincipal.razon_social || "No especificado"}
+          <p className={stylesContrato.p} style={ui.row}>
+            <span>Prestador de Seguros: </span>
+            <strong>
+              {contratoPrincipal.razon_social || "No especificado"}
+            </strong>
           </p>
-          <p className={stylesContrato.p}>
-            Tipo de Seguro:{" "}
-            {contratoPrincipal.categoria_empresa || "No especificado"}
+          <p className={stylesContrato.p} style={ui.row}>
+            <span>Tipo de Seguro: </span>
+            <strong>
+              {contratoPrincipal.categoria_empresa || "No especificado"}
+            </strong>
           </p>
-          <p className={stylesContrato.p}>
-            Representante Legal: {contratoPrincipal.nombre || "No especificado"}
+          <p className={stylesContrato.p} style={ui.row}>
+            <span>Representante Legal: </span>
+            <strong>{contratoPrincipal.nombre || "No especificado"}</strong>
           </p>
-          <p className={stylesContrato.p}>
-            Empresa que optará por el Seguro: Paquetes Turísticos
+          <p className={stylesContrato.p} style={ui.row}>
+            <span>Empresa que optará por el Seguro: </span>
+            <strong>Paquetes Turísticos</strong>
           </p>
         </section>
 
-        <section className={stylesContrato.sectionParteUno}>
+        <section className={stylesContrato.sectionParteUno} style={ui.card}>
           {tipoContratoId === 4 && (
             <>
-              <h2 className={stylesContrato.tituloHeader}>
+              <h2 className={stylesContrato.tituloHeader} style={ui.cardTitle}>
                 Cláusula I: Cobertura del Seguro de Vida
               </h2>
-              <p className={stylesContrato.p}>
+              <p className={stylesContrato.p} style={ui.row}>
                 El Prestador se compromete a proporcionar seguros de vida
                 integrales para los beneficiarios designados. La cobertura del
                 seguro de vida incluye:
               </p>
-              <ul>
+              <ul style={ui.list}>
                 <li>Beneficio por fallecimiento.</li>
                 <li>Beneficios adicionales por accidentes.</li>
                 <li>Beneficios por enfermedades graves.</li>
@@ -129,15 +271,15 @@ const ContratoSeguroPlantilla = ({
 
           {tipoContratoId === 5 && (
             <>
-              <h2 className={stylesContrato.tituloHeader}>
+              <h2 className={stylesContrato.tituloHeader} style={ui.cardTitle}>
                 Cláusula I: Cobertura y Compromisos del Seguro de Transporte
               </h2>
-              <p className={stylesContrato.p}>
+              <p className={stylesContrato.p} style={ui.row}>
                 El asegurador se compromete a proporcionar seguros de transporte
                 seguros y eficientes para los pasajeros. Los seguros de
                 transporte incluyen:
               </p>
-              <ul>
+              <ul style={ui.list}>
                 <li>Asistencia en caso de necesidades en el transporte.</li>
               </ul>
             </>
@@ -145,15 +287,15 @@ const ContratoSeguroPlantilla = ({
 
           {tipoContratoId === 6 && (
             <>
-              <h2 className={stylesContrato.tituloHeader}>
+              <h2 className={stylesContrato.tituloHeader} style={ui.cardTitle}>
                 Cláusula I: Cobertura y Compromisos del Seguro Mortuorio
               </h2>
-              <p className={stylesContrato.p}>
+              <p className={stylesContrato.p} style={ui.row}>
                 El Asegurador se compromete a proporcionar servicios de alta
                 calidad para los clientes en el marco del seguro mortuorio. Los
                 servicios incluyen:
               </p>
-              <ul>
+              <ul style={ui.list}>
                 <li>
                   Suministro de ataúdes y urnas de calidad para eventos
                   conmemorativos.
@@ -174,7 +316,7 @@ const ContratoSeguroPlantilla = ({
             </>
           )}
 
-          <p className={stylesContrato.p}>
+          <p className={stylesContrato.p} style={ui.row}>
             Este contrato de seguro se aplica a{" "}
             <strong>
               {contratoPrincipal.categoria_empresa || "la categoría acordada"}
@@ -183,16 +325,16 @@ const ContratoSeguroPlantilla = ({
           </p>
         </section>
 
-        <section className={stylesContrato.sectionParteUno}>
+        <section className={stylesContrato.sectionParteUno} style={ui.card}>
           {tipoContratoId === 4 && (
             <>
-              <h2 className={stylesContrato.tituloHeader}>
+              <h2 className={stylesContrato.tituloHeader} style={ui.cardTitle}>
                 Cláusula II: Cobertura y Beneficios Esperados
               </h2>
-              <p className={stylesContrato.p}>
+              <p className={stylesContrato.p} style={ui.row}>
                 Los beneficios que se esperan del seguro de vida son:
               </p>
-              <ul>
+              <ul style={ui.list}>
                 <li>
                   Cobertura de Fallecimiento: El asegurador proporcionará una
                   suma asegurada en caso de fallecimiento del asegurado,
@@ -237,13 +379,13 @@ const ContratoSeguroPlantilla = ({
 
           {tipoContratoId === 5 && (
             <>
-              <h2 className={stylesContrato.tituloHeader}>
+              <h2 className={stylesContrato.tituloHeader} style={ui.cardTitle}>
                 Cláusula II: Alcance y Resultados Esperados
               </h2>
-              <p className={stylesContrato.p}>
+              <p className={stylesContrato.p} style={ui.row}>
                 Los resultados esperados del seguro de transporte son:
               </p>
-              <ul>
+              <ul style={ui.list}>
                 <li>
                   Atención a cualquier inconveniente con el transporte durante
                   el viaje.
@@ -254,14 +396,14 @@ const ContratoSeguroPlantilla = ({
 
           {tipoContratoId === 6 && (
             <>
-              <h2 className={stylesContrato.tituloHeader}>
+              <h2 className={stylesContrato.tituloHeader} style={ui.cardTitle}>
                 Cláusula II: Alcance y Resultados Esperados
               </h2>
-              <p className={stylesContrato.p}>
+              <p className={stylesContrato.p} style={ui.row}>
                 Los resultados que se esperan del seguro de atención funeraria
                 son:
               </p>
-              <ul>
+              <ul style={ui.list}>
                 <li>
                   Calidad en la preparación: El seguro funerario se compromete a
                   proporcionar una preparación de alta calidad para los restos
@@ -290,118 +432,119 @@ const ContratoSeguroPlantilla = ({
           )}
         </section>
 
-        <section className={stylesContrato.sectionParteUno}>
-          <h2 className={stylesContrato.tituloHeader}>
+        <section className={stylesContrato.sectionParteUno} style={ui.card}>
+          <h2 className={stylesContrato.tituloHeader} style={ui.cardTitle}>
             Cláusula III: Capacidad Máxima de Personas en el Servicio
           </h2>
-          <p className={stylesContrato.p}>
+          <p className={stylesContrato.p} style={ui.row}>
             Este servicio ofrece una capacidad máxima de personas de:{" "}
-            {contratoPrincipal.cantidad_persona ?? "No especificada"}.
+            <strong>
+              {contratoPrincipal.cantidad_persona ?? "No especificada"}
+            </strong>
+            .
           </p>
         </section>
 
-        <section className={stylesContrato.sectionParteUno}>
-          <h2 className={stylesContrato.tituloHeader}>
+        <section className={stylesContrato.sectionParteUno} style={ui.card}>
+          <h2 className={stylesContrato.tituloHeader} style={ui.cardTitle}>
             Cláusula IV: Obligaciones de las Partes
           </h2>
-          <p className={stylesContrato.p}>
+          <p className={stylesContrato.p} style={ui.row}>
             Ambas partes se comprometen a cumplir con las obligaciones descritas
             en el presente contrato.
           </p>
         </section>
 
-        <section className={stylesContrato.sectionParteUno}>
-          <h2 className={stylesContrato.tituloHeader}>
+        <section className={stylesContrato.sectionParteUno} style={ui.card}>
+          <h2 className={stylesContrato.tituloHeader} style={ui.cardTitle}>
             Cláusula V: Forma de Pago
           </h2>
-          <p className={stylesContrato.p} style={{ wordBreak: "break-word" }}>
+          <p className={stylesContrato.p} style={ui.row}>
             El contrato acuerda realizar los pagos a través de{" "}
-            {contratoPrincipal.tipo_pago || "medio no especificado"} con un
-            costo de ${contratoPrincipal.costo ?? "0"}.
+            <strong>
+              {contratoPrincipal.tipo_pago || "medio no especificado"}
+            </strong>{" "}
+            con un costo de <strong>${contratoPrincipal.costo ?? "0"}</strong>.
           </p>
         </section>
 
-        <section className={stylesContrato.sectionParteUno}>
-          <h2 className={stylesContrato.tituloHeader}>
+        <section className={stylesContrato.sectionParteUno} style={ui.card}>
+          <h2 className={stylesContrato.tituloHeader} style={ui.cardTitle}>
             Cláusula VI: Vigencia del Servicio
           </h2>
-          <p className={stylesContrato.p}>
+          <p className={stylesContrato.p} style={ui.row}>
             Este contrato destinado a{" "}
-            {contratoPrincipal.tipo_contrato || "seguro"} tendrá una duración de
-            vigencia desde el{" "}
-            {obtenerFechaCorta(contratoPrincipal.fecha_inicio)} hasta el{" "}
-            {obtenerFechaCorta(contratoPrincipal.fecha_fin)}.
+            <strong>{contratoPrincipal.tipo_contrato || "seguro"}</strong>{" "}
+            tendrá una duración de vigencia desde el{" "}
+            <strong>{obtenerFechaCorta(contratoPrincipal.fecha_inicio)}</strong>{" "}
+            hasta el{" "}
+            <strong>{obtenerFechaCorta(contratoPrincipal.fecha_fin)}</strong>.
           </p>
         </section>
 
-        <section className={stylesContrato.sectionParteUno}>
-          <h2 className={stylesContrato.tituloHeader}>
+        <section className={stylesContrato.sectionParteUno} style={ui.card}>
+          <h2 className={stylesContrato.tituloHeader} style={ui.cardTitle}>
             Cláusula VII: Cláusula de Incumplimiento
           </h2>
-          <p className={stylesContrato.p}>
+          <p className={stylesContrato.p} style={ui.row}>
             En caso de incumplimiento del contrato por parte del Prestador, se
             aplicarán las sanciones correspondientes por incumplimiento de las
             cláusulas establecidas.
           </p>
         </section>
 
-        <section className={stylesContrato.sectionParteUno}>
-          <h2
-            className={stylesContrato.tituloHeader}
-            style={{ marginBottom: "1rem" }}
-          >
-            Firmas:
+        <section className={stylesContrato.sectionParteUno} style={ui.card}>
+          <h2 className={stylesContrato.tituloHeader} style={ui.cardTitle}>
+            Firmas
           </h2>
           <div
             className={stylesContrato.contenedorFirma}
-            style={{ columnGap: "2rem", wordBreak: "break-word" }}
+            style={ui.signaturesRow}
           >
             <div
               className={stylesContrato.contenedorFirmaInterno}
-              style={{ width: "100%", textAlign: "center" }}
+              style={ui.sigCol}
             >
-              {contratoPrincipal.firma_representante_legal && (
-                <Image
-                  src={contratoPrincipal.firma_representante_legal}
-                  alt="Firma del Representante Legal"
-                  title="Firma del Representante Legal"
-                  width={350}
-                  height={350}
-                  unoptimized
-                  style={{
-                    borderRadius: "0.5rem",
-                    boxShadow:
-                      "#eeeeee17 0.5rem 0.5rem 1rem, #eeeeee17 -0.5em -0.5rem 1rem",
-                    marginBottom: "10px",
-                  }}
-                />
-              )}
-              <p className={stylesContrato.p} style={{ fontSize: "20px" }}>
+              <div style={ui.sigBox}>
+                {contratoPrincipal.firma_representante_legal ? (
+                  <Image
+                    src={contratoPrincipal.firma_representante_legal}
+                    alt="Firma del Representante Legal"
+                    title="Firma del Representante Legal"
+                    width={260}
+                    height={130}
+                    unoptimized
+                    style={{ objectFit: "contain", maxHeight: "130px" }}
+                  />
+                ) : (
+                  <span style={ui.sigPlaceholder}>Firma no disponible</span>
+                )}
+              </div>
+              <p className={stylesContrato.p} style={ui.sigLabel}>
                 Firma del Representante Legal
               </p>
             </div>
 
             <div
               className={stylesContrato.contenedorFirmaInterno}
-              style={{ width: "100%", textAlign: "center" }}
+              style={ui.sigCol}
             >
-              {contratoPrincipal.firma_paquete_turistico && (
-                <Image
-                  src={contratoPrincipal.firma_paquete_turistico}
-                  alt="Firma de Nuestra Empresa Turística"
-                  title="Firma de Nuestra Empresa Turística"
-                  width={350}
-                  height={350}
-                  unoptimized
-                  style={{
-                    borderRadius: "0.5rem",
-                    boxShadow:
-                      "#eeeeee17 0.5rem 0.5rem 1rem, #eeeeee17 -0.5em -0.5rem 1rem",
-                    marginBottom: "10px",
-                  }}
-                />
-              )}
-              <p className={stylesContrato.p} style={{ fontSize: "20px" }}>
+              <div style={ui.sigBox}>
+                {contratoPrincipal.firma_paquete_turistico ? (
+                  <Image
+                    src={contratoPrincipal.firma_paquete_turistico}
+                    alt="Firma de Nuestra Empresa Turística"
+                    title="Firma de Nuestra Empresa Turística"
+                    width={260}
+                    height={130}
+                    unoptimized
+                    style={{ objectFit: "contain", maxHeight: "130px" }}
+                  />
+                ) : (
+                  <span style={ui.sigPlaceholder}>Firma no disponible</span>
+                )}
+              </div>
+              <p className={stylesContrato.p} style={ui.sigLabel}>
                 Firma del Representante de Paquetes Turísticos
               </p>
             </div>
@@ -409,31 +552,20 @@ const ContratoSeguroPlantilla = ({
         </section>
       </section>
 
-      <section
-        className={stylesContrato.sectionParteUno}
-        style={{
-          margin: "2rem 0",
-          display: "flex",
-          flexDirection: "row",
-          flexWrap: "wrap",
-          justifyContent: "center",
-          alignItems: "center",
-          gap: "1.5rem",
-        }}
-      >
+      <section style={ui.actions}>
         <button
           type="button"
           className={`${stylesContrato.boton} ${stylesContrato.botonHoverRojo}`}
-          style={{ textAlign: "center", width: "min(100%, 24rem)" }}
+          style={ui.btnClose}
           onClick={handleClick}
         >
-          Cerrar la Visualización del Contrato
+          Cerrar Visualización
         </button>
 
         <button
           type="button"
           className={stylesContrato.boton}
-          style={{ textAlign: "center", width: "min(100%, 15rem)" }}
+          style={ui.btnPrint}
           title="Imprimir Contrato de Seguro"
           onClick={imprimirContratoSeguro}
         >

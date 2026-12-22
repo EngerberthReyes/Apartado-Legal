@@ -358,19 +358,23 @@ const ContratoServicioPlantilla = ({
           </h2>
           <div
             className={stylesContrato.contenedorFirma}
-            style={{ columnGap: "2rem", wordBreak: "break-word" }}
+            style={{
+              columnGap: "2rem",
+              wordBreak: "break-word",
+              flexColumn: "column",
+            }}
           >
             <div
               className={stylesContrato.contenedorFirmaInterno}
-              style={{ width: "100%", textAlign: "center" }}
+              style={{ width: "50%" }}
             >
               {contratoPrincipal.firma_representante_legal && (
                 <Image
                   src={contratoPrincipal.firma_representante_legal}
                   alt="Firma del Representante Legal"
                   title="Firma del Representante Legal"
-                  width={350}
-                  height={350}
+                  width={240}
+                  height={240}
                   style={{
                     borderRadius: "0.5rem",
                     boxShadow:
@@ -379,9 +383,7 @@ const ContratoServicioPlantilla = ({
                   }}
                 />
               )}
-              <p className={stylesContrato.p} style={{ fontSize: "20px" }}>
-                Firma del Representante Legal
-              </p>
+              <p style={{ fontSize: "20px" }}>Firma del Representante Legal</p>
             </div>
 
             <div
@@ -393,8 +395,8 @@ const ContratoServicioPlantilla = ({
                   src={contratoPrincipal.firma_paquete_turistico}
                   alt="Firma de Nuestra Empresa Turística"
                   title="Firma de Nuestra Empresa Turística"
-                  width={350}
-                  height={350}
+                  width={240}
+                  height={240}
                   style={{
                     borderRadius: "0.5rem",
                     boxShadow:
@@ -403,7 +405,7 @@ const ContratoServicioPlantilla = ({
                   }}
                 />
               )}
-              <p className={stylesContrato.p} style={{ fontSize: "20px" }}>
+              <p style={{ fontSize: "20px" }}>
                 Firma del Representante de Paquetes Turísticos
               </p>
             </div>
