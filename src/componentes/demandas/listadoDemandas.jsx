@@ -12,6 +12,8 @@ import {
   NotificacionEliminar,
 } from "../notificaciones/notificaciones-amarillas.jsx";
 
+const MAX_TIPO_CONTRATO_SERVICIO = 3;
+
 const CAMPOS_BUSQUEDA = [
   "razon_social",
   "tipo_contrato",
@@ -40,7 +42,7 @@ const CAMPOS_ESTADO = [
 
 const COLUMNAS = [
   { campo: "razon_social", titulo: "Entidad / Contrato" },
-  { campo: "tipo_contrato", titulo: "Tipo" },
+  { campo: "tipo_contrato", titulo: "Servicio / Seguro" },
   { campo: "motivo_demanda", titulo: "Motivo de Demanda" },
   { campo: "estado_demanda", titulo: "Estado" },
   { campo: "fecha_emision", titulo: "Fecha de Emisión" },
@@ -49,9 +51,24 @@ const COLUMNAS = [
 const obtenerIdRegistro = (item, fallbackIdx = 0) =>
   item?.id_demanda ?? item?.id_incidente ?? fallbackIdx;
 
+const obtenerClasificacionDemanda = (demanda) => {
+  if (!demanda || typeof demanda !== "object") return "—";
+  const idTipo = Number(demanda?.id_tipo_contrato);
+  if (Number.isFinite(idTipo) && idTipo > 0) {
+    return idTipo <= MAX_TIPO_CONTRATO_SERVICIO ? "Servicio" : "Seguro";
+  }
+  return "—";
+};
+
 const esDemandaServicioValida = (elemento) => {
   const tipo = Number(elemento?.id_tipo_contrato);
-  if (Number.isFinite(tipo) && tipo >= 1 && tipo <= 3) return true;
+  if (
+    Number.isFinite(tipo) &&
+    tipo >= 1 &&
+    tipo <= MAX_TIPO_CONTRATO_SERVICIO
+  ) {
+    return true;
+  }
   const texto = String(elemento?.tipo_contrato ?? "").toLowerCase();
   return ["hospedaje", "transporte", "restaurante"].some((k) =>
     texto.includes(k),
@@ -60,7 +77,9 @@ const esDemandaServicioValida = (elemento) => {
 
 const esDemandaSeguroValida = (elemento) => {
   const tipo = Number(elemento?.id_tipo_contrato);
-  if (Number.isFinite(tipo) && tipo >= 4 && tipo <= 6) return true;
+  if (Number.isFinite(tipo) && tipo > MAX_TIPO_CONTRATO_SERVICIO) {
+    return true;
+  }
   const texto = String(elemento?.tipo_contrato ?? "").toLowerCase();
   return ["vida", "seguro transporte", "mortuorio"].some((k) =>
     texto.includes(k),
@@ -102,6 +121,14 @@ const formatearFecha = (valor) => {
 };
 
 const obtenerValorColumna = (demanda, campo) => {
+  if (campo === "tipo_contrato") {
+    const clasificacion = obtenerClasificacionDemanda(demanda);
+    if (clasificacion !== "—") return clasificacion;
+    const valorTipo = demanda?.tipo_contrato;
+    if (valorTipo == null || String(valorTipo).trim() === "") return "—";
+    return String(valorTipo);
+  }
+
   if (campo === "fecha_emision") {
     for (const clave of CAMPOS_FECHA) {
       const formateada = formatearFecha(demanda?.[clave]);
@@ -579,14 +606,19 @@ const ListadoDemandas = ({
 
     return (demandasLocales ?? [])
       .filter((elemento) => {
+        if (!elemento || typeof elemento !== "object") return false;
         if (!coincideTipo(elemento)) return false;
         if (!termino) return true;
 
-        return CAMPOS_BUSQUEDA.some((campo) =>
-          String(obtenerValorColumna(elemento, campo))
+        return CAMPOS_BUSQUEDA.some((campo) => {
+          const valorCampo =
+            campo === "tipo_contrato"
+              ? `${obtenerClasificacionDemanda(elemento)} ${obtenerValorColumna(elemento, campo)}`
+              : obtenerValorColumna(elemento, campo);
+          return String(valorCampo ?? "")
             .toLowerCase()
-            .includes(termino),
-        );
+            .includes(termino);
+        });
       })
       .reverse();
   }, [demandasLocales, textFiltrado, esServicios, esSeguros]);
@@ -878,7 +910,7 @@ const ListadoDemandas = ({
               {demandaSeleccionada.razon_social}
             </h2>
             <p style={ui.filaDetalle}>
-              <strong>Tipo:</strong>{" "}
+              <strong>Servicio / Seguro:</strong>{" "}
               {obtenerValorColumna(demandaSeleccionada, "tipo_contrato")}
             </p>
             <p style={ui.filaDetalle}>

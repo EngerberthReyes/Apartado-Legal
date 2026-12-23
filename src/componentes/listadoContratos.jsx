@@ -22,18 +22,30 @@ const MAX_TIPO_CONTRATO_SERVICIO = 3;
 const CAMPOS_BUSQUEDA = [
   "razon_social",
   "categoria_empresa",
+  "tipo_contrato",
   "fecha_inicio",
   "fecha_fin",
 ];
 
 const COLUMNAS = [
   { campo: "razon_social", titulo: "Contrato / Razón Social" },
-  { campo: "categoria_empresa", titulo: "Tipo / Categoría" },
+  { campo: "categoria_empresa", titulo: "Categoría" },
+  { campo: "id_tipo_contrato", titulo: "Servicio / Seguro" },
   { campo: "fecha_inicio", titulo: "Fecha de Inicio" },
   { campo: "fecha_fin", titulo: "Fecha de Fin" },
 ];
 
-const formatearCelda = (campo, valor) => {
+const obtenerClasificacionContrato = (contrato) => {
+  if (!contrato || typeof contrato !== "object") return "—";
+  const idTipo = Number(contrato.id_tipo_contrato);
+  if (!Number.isFinite(idTipo) || idTipo <= 0) return "—";
+  return idTipo <= MAX_TIPO_CONTRATO_SERVICIO ? "Servicio" : "Seguro";
+};
+
+const formatearCelda = (campo, valor, contrato) => {
+  if (campo === "id_tipo_contrato") {
+    return obtenerClasificacionContrato(contrato);
+  }
   if (valor == null || valor === "") return "—";
   if (campo === "fecha_inicio" || campo === "fecha_fin") {
     return String(valor).split("T")[0];
@@ -448,12 +460,18 @@ const ListadoContratos = ({
     return (contratosLocales ?? [])
       .filter(
         (elemento) =>
+          elemento &&
+          typeof elemento === "object" &&
           coincideFiltroPestana(elemento.id_tipo_contrato) &&
-          CAMPOS_BUSQUEDA.some((campo) =>
-            String(elemento[campo] ?? "")
+          CAMPOS_BUSQUEDA.some((campo) => {
+            const valorCampo =
+              campo === "id_tipo_contrato"
+                ? `${obtenerClasificacionContrato(elemento)} ${elemento[campo] ?? ""}`
+                : elemento[campo];
+            return String(valorCampo ?? "")
               .toLowerCase()
-              .includes(termino),
-          ),
+              .includes(termino);
+          }),
       )
       .reverse();
   }, [contratosLocales, textFiltrado, coincideFiltroPestana]);
@@ -842,7 +860,7 @@ const ListadoContratos = ({
                       >
                         {COLUMNAS.map(({ campo }) => (
                           <td key={campo} style={ui.td}>
-                            {formatearCelda(campo, contrato[campo])}
+                            {formatearCelda(campo, contrato[campo], contrato)}
                           </td>
                         ))}
                         {mostrarAcciones && (
