@@ -22,6 +22,12 @@ const normalizarTexto = (texto) =>
     .toLowerCase()
     .trim();
 
+const obtenerClasificacionContrato = (item) => {
+  const idTipo = Number(item?.id_tipo_contrato);
+  if (!Number.isFinite(idTipo) || idTipo <= 0) return "";
+  return idTipo <= MAX_TIPO_CONTRATO_SERVICIO ? "Servicio" : "Seguro";
+};
+
 const BuscadorContratos = ({
   textFiltrado,
   textosFiltrados,
@@ -106,15 +112,18 @@ const BuscadorContratos = ({
       const razonSocialNorm = normalizarTexto(item?.razon_social);
       const categoriaNorm = normalizarTexto(item?.categoria_empresa);
       const tipoContratoNorm = normalizarTexto(item?.tipo_contrato);
+      const clasificacion = obtenerClasificacionContrato(item);
+      const clasificacionNorm = normalizarTexto(clasificacion);
 
       const coincide =
         razonSocialNorm.includes(termino) ||
         categoriaNorm.includes(termino) ||
-        tipoContratoNorm.includes(termino);
+        tipoContratoNorm.includes(termino) ||
+        clasificacionNorm.includes(termino);
 
       if (!coincide) return false;
 
-      const clave = `${razonSocialNorm}|${categoriaNorm}|${tipoContratoNorm}`;
+      const clave = `${razonSocialNorm}|${categoriaNorm}|${tipoContratoNorm}|${clasificacionNorm}`;
       if (vistos.has(clave)) return false;
       vistos.add(clave);
       return true;
@@ -131,11 +140,18 @@ const BuscadorContratos = ({
     ) {
       event.preventDefault();
       const primera = elementosFiltrados[0];
+      const clasificacion = obtenerClasificacionContrato(primera);
+      const termino = normalizarTexto(valor);
+      const coincideClasificacion =
+        clasificacion && normalizarTexto(clasificacion).includes(termino);
+
       seleccionarSugerencia(
-        primera?.razon_social ||
-          primera?.categoria_empresa ||
-          primera?.tipo_contrato ||
-          "",
+        coincideClasificacion
+          ? clasificacion
+          : primera?.razon_social ||
+              primera?.categoria_empresa ||
+              primera?.tipo_contrato ||
+              "",
       );
     }
   };
@@ -159,7 +175,7 @@ const BuscadorContratos = ({
       : "Buscador de Contratos";
 
   const etiquetaSubElemento =
-    modo === "servicios" ? "Tipo de Servicio:" : "Categoría / Tipo:";
+    modo === "servicios" ? "Tipo de Servicio:" : "Clasificación / Categoría:";
 
   return (
     <section
@@ -181,7 +197,7 @@ const BuscadorContratos = ({
           className={`buscador ${stylesBusqueda.buscador} ${
             mostrarContenido ? stylesBusqueda.buscadorAbierto : ""
           }`}
-          placeholder="Ej.: Razón social o tipo de contrato"
+          placeholder="Ej.: Razón social, servicio o seguro"
           value={valor}
           onChange={manejadorInput}
           onKeyDown={teclaPresionada}
@@ -224,15 +240,25 @@ const BuscadorContratos = ({
               elementosFiltrados.map((item, index) => {
                 const razonSocial =
                   item?.razon_social?.trim() || "Sin razón social";
+                const clasificacion = obtenerClasificacionContrato(item);
                 const categoria =
                   item?.categoria_empresa?.trim() ||
                   item?.tipo_contrato?.trim() ||
                   "Sin categoría";
+                const subValor = clasificacion
+                  ? `${clasificacion} · ${categoria}`
+                  : categoria;
                 const textoEmpresa = item?.razon_social?.trim() || "";
-                const textoCategoria =
-                  item?.categoria_empresa?.trim() ||
-                  item?.tipo_contrato?.trim() ||
-                  "";
+                const textoSub =
+                  clasificacion &&
+                  normalizarTexto(clasificacion).includes(
+                    normalizarTexto(valor),
+                  )
+                    ? clasificacion
+                    : item?.categoria_empresa?.trim() ||
+                      item?.tipo_contrato?.trim() ||
+                      clasificacion ||
+                      "";
                 const claveUnica = `${item?.id_contrato ?? "contrato"}-${index}`;
 
                 return (
@@ -244,7 +270,7 @@ const BuscadorContratos = ({
                       type="button"
                       className={`${stylesBusqueda.elemento} ${stylesBusqueda.elementoEncontrado}`}
                       onClick={() =>
-                        seleccionarSugerencia(textoEmpresa || textoCategoria)
+                        seleccionarSugerencia(textoEmpresa || textoSub)
                       }
                     >
                       {razonSocial}
@@ -254,14 +280,14 @@ const BuscadorContratos = ({
                       type="button"
                       className={stylesBusqueda.subElemento}
                       onClick={() =>
-                        seleccionarSugerencia(textoCategoria || textoEmpresa)
+                        seleccionarSugerencia(textoSub || textoEmpresa)
                       }
                     >
                       <span className={stylesBusqueda.etiquetaServicio}>
                         {etiquetaSubElemento}
                       </span>
                       <span className={stylesBusqueda.valorServicio}>
-                        {categoria}
+                        {subValor}
                       </span>
                     </button>
                   </section>

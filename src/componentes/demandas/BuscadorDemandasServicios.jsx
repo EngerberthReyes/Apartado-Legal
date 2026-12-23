@@ -4,6 +4,8 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import useSWR from "swr";
 import stylesBusqueda from "./style-busqueda.module.css";
 
+const MAX_TIPO_CONTRATO_SERVICIO = 3;
+
 const estiloAlineadoIzquierdaCentradoV = {
   display: "flex",
   alignItems: "center",
@@ -30,11 +32,25 @@ const normalizarTexto = (texto) =>
 
 const esDemandaServicio = (item) => {
   const tipo = Number(item?.id_tipo_contrato);
-  if (Number.isFinite(tipo) && tipo >= 1 && tipo <= 3) return true;
+  if (
+    Number.isFinite(tipo) &&
+    tipo >= 1 &&
+    tipo <= MAX_TIPO_CONTRATO_SERVICIO
+  ) {
+    return true;
+  }
   const texto = normalizarTexto(item?.tipo_contrato);
   return ["hospedaje", "transporte", "restaurante"].some((k) =>
     texto.includes(k),
   );
+};
+
+const obtenerClasificacionDemanda = (item) => {
+  const tipo = Number(item?.id_tipo_contrato);
+  if (Number.isFinite(tipo) && tipo > 0) {
+    return tipo <= MAX_TIPO_CONTRATO_SERVICIO ? "Servicio" : "Seguro";
+  }
+  return esDemandaServicio(item) ? "Servicio" : "";
 };
 
 const obtenerServicioDemandado = (item) =>
@@ -128,9 +144,16 @@ const BuscadorDemandasServicios = ({
           return false;
         }
 
+        const clasificacionNorm = normalizarTexto(
+          obtenerClasificacionDemanda(item),
+        );
+
         return (
           normalizarTexto(obtenerServicioDemandado(item)).includes(termino) ||
-          normalizarTexto(obtenerTipoServicioDemandado(item)).includes(termino)
+          normalizarTexto(obtenerTipoServicioDemandado(item)).includes(
+            termino,
+          ) ||
+          clasificacionNorm.includes(termino)
         );
       })
       .filter((item) => {
@@ -153,10 +176,17 @@ const BuscadorDemandasServicios = ({
     ) {
       event.preventDefault();
       const primera = elementosFiltrados[0];
+      const clasificacion = obtenerClasificacionDemanda(primera);
+      const termino = normalizarTexto(valor);
+      const coincideClasificacion =
+        clasificacion && normalizarTexto(clasificacion).includes(termino);
+
       seleccionarSugerencia(
-        obtenerServicioDemandado(primera) ||
-          obtenerTipoServicioDemandado(primera) ||
-          "",
+        coincideClasificacion
+          ? clasificacion
+          : obtenerServicioDemandado(primera) ||
+              obtenerTipoServicioDemandado(primera) ||
+              "",
       );
     }
   };
@@ -180,7 +210,9 @@ const BuscadorDemandasServicios = ({
       : "Buscador de Demandas";
 
   const etiquetaTipo =
-    modo === "servicios" ? "Tipo de Servicio Demandado:" : "Tipo Demandado:";
+    modo === "servicios"
+      ? "Clasificación / Tipo Demandado:"
+      : "Clasificación / Tipo Demandado:";
 
   return (
     <section
@@ -215,7 +247,7 @@ const BuscadorDemandasServicios = ({
           className={`buscador ${stylesBusqueda.buscador} ${
             mostrarContenido ? stylesBusqueda.buscadorAbierto : ""
           }`}
-          placeholder="Ej.: Razón social o tipo demandado"
+          placeholder="Ej.: Razón social, servicio o seguro"
           value={valor}
           onChange={manejadorInput}
           onKeyDown={teclaPresionada}
@@ -279,13 +311,24 @@ const BuscadorDemandasServicios = ({
                 const servicio =
                   obtenerServicioDemandado(item).trim() ||
                   "Sin registro especificado";
+                const clasificacion = obtenerClasificacionDemanda(item);
                 const tipoServicio =
                   obtenerTipoServicioDemandado(item).trim() ||
                   "Sin tipo especificado";
+                const subValor = clasificacion
+                  ? `${clasificacion} · ${tipoServicio}`
+                  : tipoServicio;
                 const textoServicio =
                   obtenerServicioDemandado(item).trim() || "";
-                const textoTipo =
-                  obtenerTipoServicioDemandado(item).trim() || "";
+                const textoSub =
+                  clasificacion &&
+                  normalizarTexto(clasificacion).includes(
+                    normalizarTexto(valor),
+                  )
+                    ? clasificacion
+                    : obtenerTipoServicioDemandado(item).trim() ||
+                      clasificacion ||
+                      "";
                 const idRegistro =
                   item?.id_demanda ??
                   item?.id_incidente ??
@@ -314,7 +357,7 @@ const BuscadorDemandasServicios = ({
                       className={`${stylesBusqueda.elemento} ${stylesBusqueda.elementoEncontrado}`}
                       style={estiloAlineadoIzquierdaCentradoV}
                       onClick={() =>
-                        seleccionarSugerencia(textoServicio || textoTipo)
+                        seleccionarSugerencia(textoServicio || textoSub)
                       }
                     >
                       {servicio}
@@ -323,21 +366,21 @@ const BuscadorDemandasServicios = ({
                     <button
                       type="button"
                       role="option"
-                      aria-selected={valor === textoTipo}
+                      aria-selected={valor === textoSub}
                       className={stylesBusqueda.subElemento}
                       style={{
                         ...estiloAlineadoIzquierdaCentradoV,
                         gap: "0.35rem",
                       }}
                       onClick={() =>
-                        seleccionarSugerencia(textoTipo || textoServicio)
+                        seleccionarSugerencia(textoSub || textoServicio)
                       }
                     >
                       <span className={stylesBusqueda.etiquetaServicio}>
                         {etiquetaTipo}
                       </span>
                       <span className={stylesBusqueda.valorServicio}>
-                        {tipoServicio}
+                        {subValor}
                       </span>
                     </button>
                   </section>

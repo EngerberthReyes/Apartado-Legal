@@ -22,7 +22,7 @@ const MAX_TIPO_CONTRATO_SERVICIO = 3;
 const CAMPOS_BUSQUEDA = [
   "razon_social",
   "categoria_empresa",
-  "tipo_contrato",
+  "id_tipo_contrato",
   "fecha_inicio",
   "fecha_fin",
 ];
@@ -455,7 +455,7 @@ const ListadoContratos = ({
   );
 
   const elementosFiltrados = useMemo(() => {
-    const termino = (textFiltrado ?? "").toLowerCase();
+    const termino = (textFiltrado ?? "").trim().toLowerCase();
 
     return (contratosLocales ?? [])
       .filter(
@@ -463,15 +463,16 @@ const ListadoContratos = ({
           elemento &&
           typeof elemento === "object" &&
           coincideFiltroPestana(elemento.id_tipo_contrato) &&
-          CAMPOS_BUSQUEDA.some((campo) => {
-            const valorCampo =
-              campo === "id_tipo_contrato"
-                ? `${obtenerClasificacionContrato(elemento)} ${elemento[campo] ?? ""}`
-                : elemento[campo];
-            return String(valorCampo ?? "")
-              .toLowerCase()
-              .includes(termino);
-          }),
+          (!termino ||
+            CAMPOS_BUSQUEDA.some((campo) => {
+              const valorCampo =
+                campo === "id_tipo_contrato"
+                  ? `${obtenerClasificacionContrato(elemento)} ${elemento[campo] ?? ""}`
+                  : elemento[campo];
+              return String(valorCampo ?? "")
+                .toLowerCase()
+                .includes(termino);
+            })),
       )
       .reverse();
   }, [contratosLocales, textFiltrado, coincideFiltroPestana]);

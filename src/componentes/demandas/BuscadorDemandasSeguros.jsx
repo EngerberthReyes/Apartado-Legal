@@ -4,6 +4,8 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import useSWR from "swr";
 import stylesBusqueda from "./style-busqueda.module.css";
 
+const MAX_TIPO_CONTRATO_SERVICIO = 3;
+
 const estiloAlineadoIzquierdaCentradoV = {
   display: "flex",
   alignItems: "center",
@@ -30,12 +32,15 @@ const normalizarTexto = (texto) =>
 
 const esDemandaSeguro = (item) => {
   const tipo = Number(item?.id_tipo_contrato);
-  if (Number.isFinite(tipo) && tipo >= 4 && tipo <= 6) return true;
+  if (Number.isFinite(tipo) && tipo > MAX_TIPO_CONTRATO_SERVICIO) return true;
   const texto = normalizarTexto(item?.tipo_contrato);
   return ["vida", "seguro transporte", "mortuorio"].some((k) =>
     texto.includes(k),
   );
 };
+
+const obtenerClasificacionDemanda = (item) =>
+  esDemandaSeguro(item) ? "Seguro" : "";
 
 const obtenerSeguroDemandado = (item) =>
   item?.seguro_demandado ??
@@ -125,9 +130,14 @@ const BuscadorDemandasSeguros = ({
       .filter((item) => {
         if (!esDemandaSeguro(item)) return false;
 
+        const clasificacionNorm = normalizarTexto(
+          obtenerClasificacionDemanda(item),
+        );
+
         return (
           normalizarTexto(obtenerSeguroDemandado(item)).includes(termino) ||
-          normalizarTexto(obtenerTipoSeguroDemandado(item)).includes(termino)
+          normalizarTexto(obtenerTipoSeguroDemandado(item)).includes(termino) ||
+          clasificacionNorm.includes(termino)
         );
       })
       .filter((item) => {
@@ -150,10 +160,17 @@ const BuscadorDemandasSeguros = ({
     ) {
       event.preventDefault();
       const primera = elementosFiltrados[0];
+      const clasificacion = obtenerClasificacionDemanda(primera);
+      const termino = normalizarTexto(valor);
+      const coincideClasificacion =
+        clasificacion && normalizarTexto(clasificacion).includes(termino);
+
       seleccionarSugerencia(
-        obtenerSeguroDemandado(primera) ||
-          obtenerTipoSeguroDemandado(primera) ||
-          "",
+        coincideClasificacion
+          ? clasificacion
+          : obtenerSeguroDemandado(primera) ||
+              obtenerTipoSeguroDemandado(primera) ||
+              "",
       );
     }
   };
@@ -204,7 +221,7 @@ const BuscadorDemandasSeguros = ({
           className={`buscador ${stylesBusqueda.buscador} ${
             mostrarContenido ? stylesBusqueda.buscadorAbierto : ""
           }`}
-          placeholder="Ej.: Razón social o tipo de seguro demandado"
+          placeholder="Ej.: Razón social, seguro o tipo demandado"
           value={valor}
           onChange={manejadorInput}
           onKeyDown={teclaPresionada}
@@ -267,11 +284,23 @@ const BuscadorDemandasSeguros = ({
               elementosFiltrados.map((item, index) => {
                 const seguro =
                   obtenerSeguroDemandado(item).trim() || "Sin seguro demandado";
+                const clasificacion = obtenerClasificacionDemanda(item);
                 const tipoSeguro =
                   obtenerTipoSeguroDemandado(item).trim() ||
                   "Sin tipo de seguro demandado";
+                const subValor = clasificacion
+                  ? `${clasificacion} · ${tipoSeguro}`
+                  : tipoSeguro;
                 const textoSeguro = obtenerSeguroDemandado(item).trim() || "";
-                const textoTipo = obtenerTipoSeguroDemandado(item).trim() || "";
+                const textoSub =
+                  clasificacion &&
+                  normalizarTexto(clasificacion).includes(
+                    normalizarTexto(valor),
+                  )
+                    ? clasificacion
+                    : obtenerTipoSeguroDemandado(item).trim() ||
+                      clasificacion ||
+                      "";
                 const idRegistro =
                   item?.id_demanda ??
                   item?.id_incidente ??
@@ -300,7 +329,7 @@ const BuscadorDemandasSeguros = ({
                       className={`${stylesBusqueda.elemento} ${stylesBusqueda.elementoEncontrado}`}
                       style={estiloAlineadoIzquierdaCentradoV}
                       onClick={() =>
-                        seleccionarSugerencia(textoSeguro || textoTipo)
+                        seleccionarSugerencia(textoSeguro || textoSub)
                       }
                     >
                       {seguro}
@@ -309,21 +338,21 @@ const BuscadorDemandasSeguros = ({
                     <button
                       type="button"
                       role="option"
-                      aria-selected={valor === textoTipo}
+                      aria-selected={valor === textoSub}
                       className={stylesBusqueda.subElemento}
                       style={{
                         ...estiloAlineadoIzquierdaCentradoV,
                         gap: "0.35rem",
                       }}
                       onClick={() =>
-                        seleccionarSugerencia(textoTipo || textoSeguro)
+                        seleccionarSugerencia(textoSub || textoSeguro)
                       }
                     >
                       <span className={stylesBusqueda.etiquetaServicio}>
-                        Tipo de Seguro Demandado:
+                        Clasificación / Seguro:
                       </span>
                       <span className={stylesBusqueda.valorServicio}>
-                        {tipoSeguro}
+                        {subValor}
                       </span>
                     </button>
                   </section>
