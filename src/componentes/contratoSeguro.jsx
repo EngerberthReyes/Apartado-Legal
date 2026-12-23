@@ -428,6 +428,22 @@ const ContratoSeguro = ({
   const representanteSeleccionado = watch("firma_representante_legal");
   const fechaInicio = watch("fecha_inicio");
 
+  const segurosDisponibles = useMemo(() => {
+    const vistos = new Set();
+    return seguros.filter((s) => {
+      const nombre = obtenerNombreEmpresa(s).trim();
+      if (!nombre) return false;
+      const clave = nombre.toLowerCase();
+      if (vistos.has(clave)) return false;
+      vistos.add(clave);
+      return true;
+    });
+  }, [seguros]);
+
+  const empresaEncontrada = segurosDisponibles.find(
+    (s) => obtenerNombreEmpresa(s).trim() === empresaSeleccionada,
+  );
+
   const representanteActual = representantes.find(
     (r) => obtenerNombreRepresentante(r) === representanteSeleccionado,
   );
@@ -539,15 +555,24 @@ const ContratoSeguro = ({
       const formularioImagen = new FormData();
       formularioImagen.append("file", firmaArchivo);
 
-      await axios.post("/API/ctss_contratos_imagenes", formularioImagen, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
+      const { data: dataImagen } = await axios.post(
+        "/API/ctss_contratos_imagenes",
+        formularioImagen,
+      );
+
+      const nombreArchivoEncriptado =
+        dataImagen?.filename ??
+        (dataImagen?.url ? dataImagen.url.split("/").pop() : null) ??
+        firmaArchivo.name;
 
       await axios.post("/API/ctss_contratos", {
         ...datos,
+        ...(empresaEncontrada?.id_empresa
+          ? { id_empresa: empresaEncontrada.id_empresa }
+          : {}),
         id_metodo_pago:
           METODOS_PAGO_ID[datos.id_metodo_pago] ?? datos.id_metodo_pago,
-        firma_paquete_turistico: `/${firmaArchivo.name}`,
+        firma_paquete_turistico: nombreArchivoEncriptado,
         tipo_contrato: opcionSeguro,
       });
 
@@ -557,14 +582,26 @@ const ContratoSeguro = ({
     } catch (error) {
       console.error(error);
       setErrorEnvio(
-        "No se pudo crear el contrato. Revise los datos e inténtelo de nuevo.",
+        error?.response?.data?.error ||
+          error?.response?.data?.message ||
+          "No se pudo crear el contrato. Revise los datos e inténtelo de nuevo.",
       );
     } finally {
       setEnviando(false);
     }
   };
 
-  if (!config) return null;
+  if (!config) {
+    return (
+      <section style={ui.shell}>
+        <p style={{ margin: 0, color: "#cbd5e1" }}>
+          Seleccione un tipo de seguro válido para mostrar el formulario de
+          contrato (actual: <strong>{String(opcionSeguro || "Ninguno")}</strong>
+          ).
+        </p>
+      </section>
+    );
+  }
 
   const { clausulaI, clausulaII, clausulaIII, clausulaVI } = config;
   const nombreEmpresa = empresaSeleccionada || SIN_SERVICIO;
@@ -611,11 +648,11 @@ const ContratoSeguro = ({
               <option value="">
                 {cargandoEmpresas ? "Cargando..." : "Seleccione"}
               </option>
-              {seguros.map((s, i) => {
-                const textoEmpresa = obtenerNombreEmpresa(s);
+              {segurosDisponibles.map((s, i) => {
+                const textoEmpresa = obtenerNombreEmpresa(s).trim();
                 return (
                   <option key={s.id_empresa ?? s.id ?? i} value={textoEmpresa}>
-                    {textoEmpresa || `Aseguradora #${i + 1}`}
+                    {textoEmpresa}
                   </option>
                 );
               })}

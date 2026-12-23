@@ -1,44 +1,50 @@
 import { NextResponse } from "next/server";
-import { conexion } from "@/libs/db.js";
+import { ejecutarConsulta } from "@/libreria/libreria.js";
+
+const MAPA_TIPO_CONTRATO = {
+  "Restaurante (Alimentacion)": "Alimentación",
+  "Seguro Transporte": "Transporte",
+};
 
 export const GET = async () => {
   try {
     const consulta = `
-SELECT 
-    c.id_contrato,
-    e.razon_social,
-    tc.tipo_contrato, 
-    pt.fecha_inicio,
-    pt.fecha_fin,
-    te.categoria_empresa,
-    rl.id_representante_legal,
-    ct.id_incidente,
-    concat(p.nombre, ' ', p.apellido) as nombre,
-    rl.firma_representante_legal,
-    c.firma_paquete_turistico,
-    tc.id_tipo_contrato
-FROM 
-    ctss_contratos c
-LEFT JOIN 
-    ctss_tipos_contratos tc ON c.id_tipo_contrato = tc.id_tipo_contrato
-LEFT JOIN 
-    ctss_empresas e ON c.id_empresa = e.id_empresa
-LEFT JOIN
-    ctss_paquetes_turisticos pt ON pt.id_paquete_turistico = c.id_paquete_turistico
-LEFT JOIN
-    ctss_tipos_de_empresas te ON te.id_tipo_empresa = e.id_tipo_empresa
-LEFT JOIN
-    ctss_representantes_legales rl ON rl.id_empresa = e.id_empresa
-LEFT JOIN
-    ctss_personas p ON rl.id_persona = p.id_persona
-LEFT JOIN
-    ctss_incidentes as ct on c.id_contrato = ct.id_contrato
-WHERE
-    tc.id_tipo_contrato <= 6;
-`;
+      SELECT 
+        c.id_contrato,
+        e.razon_social,
+        tc.tipo_contrato, 
+        pt.fecha_inicio,
+        pt.fecha_fin,
+        te.categoria_empresa,
+        rl.id_representante_legal,
+        ct.id_incidente,
+        CONCAT(p.nombre, ' ', p.apellido) AS nombre,
+        rl.firma_representante_legal,
+        c.firma_paquete_turistico,
+        tc.id_tipo_contrato
+      FROM 
+        ctss_contratos c
+      LEFT JOIN 
+        ctss_tipos_contratos tc ON c.id_tipo_contrato = tc.id_tipo_contrato
+      LEFT JOIN 
+        ctss_empresas e ON c.id_empresa = e.id_empresa
+      LEFT JOIN
+        ctss_paquetes_turisticos pt ON pt.id_paquete_turistico = c.id_paquete_turistico
+      LEFT JOIN
+        ctss_tipos_de_empresas te ON te.id_tipo_empresa = e.id_tipo_empresa
+      LEFT JOIN
+        ctss_representantes_legales rl ON rl.id_empresa = e.id_empresa
+      LEFT JOIN
+        ctss_personas p ON rl.id_persona = p.id_persona
+      LEFT JOIN
+        ctss_incidentes AS ct ON c.id_contrato = ct.id_contrato
+      WHERE
+        tc.id_tipo_contrato <= 6
+      ORDER BY
+        c.id_contrato DESC;
+    `;
 
-    const resultado = await conexion.query(consulta);
-
+    const resultado = await ejecutarConsulta(consulta);
     return NextResponse.json(resultado);
   } catch (error) {
     console.error("Error:", error);
@@ -64,75 +70,99 @@ export const POST = async (request) => {
       tipo_contrato,
     } = requestBody;
 
-    if (!tipo_empresa) {
+    if (!tipo_empresa || !String(tipo_empresa).trim()) {
       return NextResponse.json(
         { error: "Debe seleccionar una empresa." },
         { status: 400 },
       );
     }
 
+    const cantidadNum = Number(cantidad_persona);
+    const costoNum = Number(costo);
+
+    if (!Number.isInteger(cantidadNum) || cantidadNum <= 0) {
+      return NextResponse.json(
+        { error: "La cantidad de personas debe ser un entero mayor a 0." },
+        { status: 400 },
+      );
+    }
+
+    if (!Number.isFinite(costoNum) || costoNum < 0) {
+      return NextResponse.json(
+        { error: "El costo debe ser un número válido mayor o igual a 0." },
+        { status: 400 },
+      );
+    }
+
+    if (!fecha_inicio || !fecha_fin) {
+      return NextResponse.json(
+        { error: "Debe indicar fecha de inicio y fecha de fin." },
+        { status: 400 },
+      );
+    }
+
     // 1. Buscar id_empresa por razón social
-    const resultEmpresa = await conexion.query(
-      "SELECT id_empresa FROM ctss_empresas WHERE razon_social = ?;",
-      [tipo_empresa],
+    const filasEmpresa = await ejecutarConsulta(
+      "SELECT id_empresa FROM ctss_empresas WHERE razon_social = ? LIMIT 1;",
+      [String(tipo_empresa).trim()],
     );
 
-    if (!resultEmpresa?.length) {
+    if (!filasEmpresa?.length) {
       return NextResponse.json(
         { error: "No se encontró la empresa seleccionada." },
         { status: 404 },
       );
     }
-    const id_empresa = resultEmpresa[0].id_empresa;
+    const id_empresa = filasEmpresa[0].id_empresa;
 
-    // 2. Resolver id_metodo_pago (soporta ID numérico o nombre del método)
+    // 2. Resolver id_metodo_pago
     let idMetodoPagoFinal = Number(id_metodo_pago);
     if (Number.isNaN(idMetodoPagoFinal)) {
-      const resultMetodoPago = await conexion.query(
-        "SELECT id_metodo_pago FROM ctss_metodos_pagos WHERE tipo_pago = ?;",
+      const filasMetodo = await ejecutarConsulta(
+        "SELECT id_metodo_pago FROM ctss_metodos_pagos WHERE tipo_pago = ? LIMIT 1;",
         [id_metodo_pago],
       );
-      if (!resultMetodoPago?.length) {
+      if (!filasMetodo?.length) {
         return NextResponse.json(
           { error: "Método de pago no válido." },
           { status: 404 },
         );
       }
-      idMetodoPagoFinal = resultMetodoPago[0].id_metodo_pago;
+      idMetodoPagoFinal = filasMetodo[0].id_metodo_pago;
     }
 
     // 3. Normalizar tipo_contrato y buscar id_tipo_contrato
     const tipoContratoNormalizado =
-      tipo_contrato === "Restaurante (Alimentacion)"
-        ? "Alimentación"
-        : tipo_contrato;
+      MAPA_TIPO_CONTRATO[tipo_contrato] ?? tipo_contrato;
 
-    const busquedaServicio = await conexion.query(
-      "SELECT id_tipo_contrato FROM ctss_tipos_contratos WHERE tipo_contrato = ?;",
+    let filasTipoContrato = await ejecutarConsulta(
+      "SELECT id_tipo_contrato FROM ctss_tipos_contratos WHERE tipo_contrato = ? LIMIT 1;",
       [tipoContratoNormalizado],
     );
 
-    if (!busquedaServicio?.length) {
+    if (
+      !filasTipoContrato?.length &&
+      tipoContratoNormalizado !== tipo_contrato
+    ) {
+      filasTipoContrato = await ejecutarConsulta(
+        "SELECT id_tipo_contrato FROM ctss_tipos_contratos WHERE tipo_contrato = ? LIMIT 1;",
+        [tipo_contrato],
+      );
+    }
+
+    if (!filasTipoContrato?.length) {
       return NextResponse.json(
-        { error: "Tipo de contrato no encontrado." },
+        { error: `Tipo de contrato no encontrado (${tipo_contrato}).` },
         { status: 404 },
       );
     }
-    const id_tipo_contrato = busquedaServicio[0].id_tipo_contrato;
+    const id_tipo_contrato = filasTipoContrato[0].id_tipo_contrato;
 
-    // 4. Insertar paquete turístico y obtener su ID generado
-    const queryInsertPaquetesTuristicos = await conexion.query(
-      "INSERT INTO ctss_paquetes_turisticos (cantidad_persona, costo, fecha_inicio, fecha_fin) VALUES (?, ?, ?, ?);",
-      [Number(cantidad_persona), Number(costo), fecha_inicio, fecha_fin],
-    );
-
-    const id_paquete_turistico = queryInsertPaquetesTuristicos.insertId;
-
-    // 5. Buscar representante legal (priorizando la empresa seleccionada si aplica)
+    // 4. Buscar representante legal de la empresa
     let id_representante_legal = null;
 
     if (firma_representante_legal) {
-      const repPorNombre = await conexion.query(
+      const filasRepNombre = await ejecutarConsulta(
         `
         SELECT r.id_representante_legal
         FROM ctss_representantes_legales r
@@ -143,13 +173,28 @@ export const POST = async (request) => {
         `,
         [id_empresa, firma_representante_legal],
       );
-      if (repPorNombre?.length) {
-        id_representante_legal = repPorNombre[0].id_representante_legal;
+      if (filasRepNombre?.length) {
+        id_representante_legal = filasRepNombre[0].id_representante_legal;
       }
     }
 
     if (!id_representante_legal) {
-      const representanteLegal = await conexion.query(
+      const filasRepEmpresa = await ejecutarConsulta(
+        `
+        SELECT r.id_representante_legal
+        FROM ctss_representantes_legales r
+        WHERE r.id_empresa = ?
+        LIMIT 1;
+        `,
+        [id_empresa],
+      );
+      if (filasRepEmpresa?.length) {
+        id_representante_legal = filasRepEmpresa[0].id_representante_legal;
+      }
+    }
+
+    if (!id_representante_legal) {
+      const filasRepGeneral = await ejecutarConsulta(
         `
         SELECT r.id_representante_legal
         FROM ctss_representantes_legales r
@@ -162,48 +207,66 @@ export const POST = async (request) => {
         `,
         [tipoContratoNormalizado],
       );
-
-      if (!representanteLegal?.length) {
-        return NextResponse.json(
-          {
-            error: "No se encontró un representante legal para este contrato.",
-          },
-          { status: 404 },
-        );
+      if (filasRepGeneral?.length) {
+        id_representante_legal = filasRepGeneral[0].id_representante_legal;
       }
-      id_representante_legal = representanteLegal[0].id_representante_legal;
+    }
+
+    if (!id_representante_legal) {
+      return NextResponse.json(
+        { error: "No se encontró un representante legal para este contrato." },
+        { status: 404 },
+      );
+    }
+
+    // 5. Insertar paquete turístico y obtener su ID generado
+    const resPaquete = await ejecutarConsulta(
+      "INSERT INTO ctss_paquetes_turisticos (cantidad_persona, costo, fecha_inicio, fecha_fin) VALUES (?, ?, ?, ?);",
+      [cantidadNum, costoNum, fecha_inicio, fecha_fin],
+    );
+    const id_paquete_turistico = resPaquete.insertId;
+
+    if (!id_paquete_turistico) {
+      return NextResponse.json(
+        { error: "No se pudo obtener el ID del paquete turístico creado." },
+        { status: 500 },
+      );
     }
 
     // 6. Obtener fecha actual e insertar en ctss_contratos
-    const queryCurdate = await conexion.query("SELECT CURDATE() AS fecha;");
-    const fecha_firma_contrato = queryCurdate[0].fecha;
+    const filasFecha = await ejecutarConsulta(
+      "SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d') AS fecha;",
+    );
+    const fecha_firma_contrato =
+      filasFecha?.[0]?.fecha ?? new Date().toISOString().slice(0, 10);
 
-    const queryInsertContratos = `
+    const resContrato = await ejecutarConsulta(
+      `
       INSERT INTO ctss_contratos
       (id_empresa, id_paquete_turistico, id_representante_legal, id_metodo_pago, firma_paquete_turistico, fecha_firma_contrato, id_tipo_contrato)
       VALUES (?, ?, ?, ?, ?, ?, ?);
-    `;
-
-    const resultInsertContratos = await conexion.query(queryInsertContratos, [
-      id_empresa,
-      id_paquete_turistico,
-      id_representante_legal,
-      idMetodoPagoFinal,
-      firma_paquete_turistico,
-      fecha_firma_contrato,
-      id_tipo_contrato,
-    ]);
+      `,
+      [
+        id_empresa,
+        id_paquete_turistico,
+        id_representante_legal,
+        idMetodoPagoFinal,
+        firma_paquete_turistico ?? null,
+        fecha_firma_contrato,
+        id_tipo_contrato,
+      ],
+    );
 
     return NextResponse.json({
       ok: true,
-      id_contrato: resultInsertContratos.insertId,
-      affectedRows: resultInsertContratos.affectedRows,
+      id_contrato: resContrato.insertId,
+      affectedRows: resContrato.affectedRows,
     });
   } catch (error) {
     console.error("Error al insertar datos en la base de datos:", error);
     return NextResponse.json(
       {
-        error: error.message || "Error al insertar datos en la base de datos.",
+        error: error?.message || "Error al insertar datos en la base de datos.",
       },
       { status: 500 },
     );

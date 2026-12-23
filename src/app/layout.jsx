@@ -3,8 +3,8 @@ import "./animate.min.css";
 
 export const metadata = {
   title: {
-    default: "Gestión de Contratos",
-    template: "Gestión de %s",
+    default: "Actualización de Contratos",
+    template: "Actualización de %s",
   },
   description:
     "Sistema de gestión de paquetes turísticos, contratos de servicios y seguros, y demandas.",

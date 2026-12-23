@@ -786,7 +786,7 @@ const ListadoSeguros = ({
           <section>
             <h1 style={ui.title}>{tituloLista}</h1>
             <p style={ui.subMeta}>
-              {elementosFiltrados.length}{" "}
+              {elementosFiltrados.length.toString().padStart(2, "0")}{" "}
               {elementosFiltrados.length === 1
                 ? "registro encontrado"
                 : "registros encontrados"}{" "}

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
-import { socket } from "@/libs/socket.js";
+import { socket } from "@/libreria/socket.js";
 import BuscadorDemandasServicios from "./BuscadorDemandasServicios.jsx";
 import BuscadorDemandasSeguros from "./BuscadorDemandasSeguros.jsx";
 import LoadingLista from "../loadingLista.jsx";
@@ -911,7 +911,7 @@ const ListadoDemandas = ({
           <section>
             <h1 style={ui.title}>{tituloLista}</h1>
             <p style={ui.subMeta}>
-              {elementosFiltrados.length}{" "}
+              {elementosFiltrados.length.toString().padStart(2, "0")}{" "}
               {elementosFiltrados.length === 1
                 ? "registro encontrado"
                 : "registros encontrados"}{" "}

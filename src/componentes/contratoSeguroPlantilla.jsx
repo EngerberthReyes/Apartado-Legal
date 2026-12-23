@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import Image from "next/image";
 import stylesContrato from "./styles-nuevocontrato.module.css";
+
+const CARPETA_FIRMAS = "/Firmas_de_Representantes_Subidos";
 
 const obtenerFechaCorta = (fecha) => {
   if (!fecha) return "No especificada";
@@ -36,6 +38,45 @@ const obtenerFechaCorta = (fecha) => {
   }
 
   return texto.split("T")[0];
+};
+
+const resolverUrlFirma = (valorFirma) => {
+  if (!valorFirma || typeof valorFirma !== "string") return "";
+  const limpio = valorFirma.trim();
+  if (!limpio) return "";
+
+  if (limpio.startsWith("http://") || limpio.startsWith("https://")) {
+    return limpio;
+  }
+
+  const sinPrefijoPublic = limpio.replace(/^\/?public\//i, "");
+  const partes = sinPrefijoPublic.split(/[/\\]/).filter(Boolean);
+  const nombreArchivo = partes[partes.length - 1];
+
+  if (!nombreArchivo) return "";
+  return `${CARPETA_FIRMAS}/${encodeURIComponent(nombreArchivo)}`;
+};
+
+const FirmaBox = ({ valorFirma, alt, title, placeholderStyle }) => {
+  const [errorCarga, setErrorCarga] = useState(false);
+  const src = resolverUrlFirma(valorFirma);
+
+  if (!src || errorCarga) {
+    return <span style={placeholderStyle}>Firma no disponible</span>;
+  }
+
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      title={title}
+      width={260}
+      height={130}
+      unoptimized
+      style={{ objectFit: "contain", maxHeight: "130px", width: "auto" }}
+      onError={() => setErrorCarga(true)}
+    />
+  );
 };
 
 const ui = {
@@ -223,6 +264,11 @@ const ContratoSeguroPlantilla = ({
               font-family: "Proxima Nova", Arial, sans-serif;
               color: #111111;
               padding: 1rem;
+            }
+            img {
+              max-width: 260px;
+              max-height: 130px;
+              object-fit: contain;
             }
           </style>
         </head>
@@ -536,19 +582,12 @@ const ContratoSeguroPlantilla = ({
               style={ui.sigCol}
             >
               <section style={ui.sigBox}>
-                {contratoPrincipal.firma_representante_legal ? (
-                  <Image
-                    src={contratoPrincipal.firma_representante_legal}
-                    alt="Firma del Representante Legal"
-                    title="Firma del Representante Legal"
-                    width={260}
-                    height={130}
-                    unoptimized
-                    style={{ objectFit: "contain", maxHeight: "130px" }}
-                  />
-                ) : (
-                  <span style={ui.sigPlaceholder}>Firma no disponible</span>
-                )}
+                <FirmaBox
+                  valorFirma={contratoPrincipal.firma_representante_legal}
+                  alt="Firma del Representante Legal"
+                  title="Firma del Representante Legal"
+                  placeholderStyle={ui.sigPlaceholder}
+                />
               </section>
               <p className={stylesContrato.p} style={ui.sigLabel}>
                 Firma del Representante Legal
@@ -560,19 +599,12 @@ const ContratoSeguroPlantilla = ({
               style={ui.sigCol}
             >
               <section style={ui.sigBox}>
-                {contratoPrincipal.firma_paquete_turistico ? (
-                  <Image
-                    src={contratoPrincipal.firma_paquete_turistico}
-                    alt="Firma de Nuestra Empresa Turística"
-                    title="Firma de Nuestra Empresa Turística"
-                    width={260}
-                    height={130}
-                    unoptimized
-                    style={{ objectFit: "contain", maxHeight: "130px" }}
-                  />
-                ) : (
-                  <span style={ui.sigPlaceholder}>Firma no disponible</span>
-                )}
+                <FirmaBox
+                  valorFirma={contratoPrincipal.firma_paquete_turistico}
+                  alt="Firma de Nuestra Empresa Turística"
+                  title="Firma de Nuestra Empresa Turística"
+                  placeholderStyle={ui.sigPlaceholder}
+                />
               </section>
               <p className={stylesContrato.p} style={ui.sigLabel}>
                 Firma del Representante de Paquetes Turísticos

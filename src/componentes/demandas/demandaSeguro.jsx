@@ -10,14 +10,11 @@ import { NotificacionCreacion } from "./notificaciones/notificaciones-amarillas.
 const TAMANO_MAX_FIRMA = 5 * 1024 * 1024; // 5 MB
 const SIN_SERVICIO = "Seguro No Seleccionado";
 
-/* -------------------------------------------------------------------------- */
-/*  Configuración por tipo de seguro para demandas                            */
-/* -------------------------------------------------------------------------- */
 const SEGUROS_DEMANDA = {
   Vida: {
     idTipo: 4,
     titulo: "Demanda Para Seguros de Vida",
-    prestadores: "Prestadores del Seguro de Vida",
+    prestadores: "Prestadores del Seguro de Vida (Con Contrato)",
     etiquetaTipo: "Vida",
     aplicaA: "Esta demanda de seguros de vida se dirige a",
     clausulaI: {
@@ -59,7 +56,7 @@ const SEGUROS_DEMANDA = {
   "Seguro Transporte": {
     idTipo: 5,
     titulo: "Demanda Para Seguros de Transportes",
-    prestadores: "Prestadores del Seguro de Transporte",
+    prestadores: "Prestadores del Seguro de Transporte (Con Contrato)",
     etiquetaTipo: "Transporte",
     aplicaA: "Esta demanda de seguros de transporte se dirige a",
     clausulaI: {
@@ -94,7 +91,7 @@ const SEGUROS_DEMANDA = {
   Mortuorio: {
     idTipo: 6,
     titulo: "Demanda Para Seguros Mortuorios",
-    prestadores: "Prestadores de los Seguros Mortuorios",
+    prestadores: "Prestadores de los Seguros Mortuorios (Con Contrato)",
     etiquetaTipo: "Mortuorio",
     aplicaA: "Esta demanda de seguros mortuorios se dirige a",
     clausulaI: {
@@ -134,14 +131,46 @@ const SEGUROS_DEMANDA = {
   },
 };
 
-/* -------------------------------------------------------------------------- */
-/*  Utilidades                                                                */
-/* -------------------------------------------------------------------------- */
 const fechaLocalHoy = () => {
   const d = new Date();
   const mes = String(d.getMonth() + 1).padStart(2, "0");
   const dia = String(d.getDate()).padStart(2, "0");
   return `${d.getFullYear()}-${mes}-${dia}`;
+};
+
+const extraerLista = (payload) => {
+  if (!payload) return [];
+  if (Array.isArray(payload)) {
+    return Array.isArray(payload[0]) ? payload[0] : payload;
+  }
+  for (const clave of [
+    "data",
+    "rows",
+    "resultados",
+    "empresas",
+    "representantes",
+  ]) {
+    if (Array.isArray(payload[clave])) return payload[clave];
+  }
+  return [];
+};
+
+const obtenerNombreRepresentante = (r) =>
+  r?.nombre ?? r?.nombre_completo ?? r?.representante_legal ?? "";
+
+const resolverUrlFirma = (valor) => {
+  if (!valor || typeof valor !== "string") return "";
+  const limpio = valor.trim();
+  if (!limpio) return "";
+  if (
+    limpio.startsWith("/") ||
+    limpio.startsWith("http://") ||
+    limpio.startsWith("https://")
+  ) {
+    return limpio;
+  }
+  const nombreArchivo = limpio.split("/").pop();
+  return `/Firmas_de_Representantes_Subidos/${encodeURIComponent(nombreArchivo)}`;
 };
 
 const ui = {
@@ -356,14 +385,8 @@ const ui = {
   },
 };
 
-/* -------------------------------------------------------------------------- */
-/*  Subcomponentes                                                            */
-/* -------------------------------------------------------------------------- */
-const Clausula = ({ titulo, children, style }) => (
-  <section
-    className={stylesContrato.sectionParteUno}
-    style={{ ...ui.card, ...style }}
-  >
+const Clausula = ({ titulo, children }) => (
+  <section className={stylesContrato.sectionParteUno} style={ui.card}>
     <h2 className={stylesContrato.tituloHeader} style={ui.cardTitle}>
       {titulo}
     </h2>
@@ -378,9 +401,6 @@ const ErrorCampo = ({ error }) =>
     </p>
   ) : null;
 
-/* -------------------------------------------------------------------------- */
-/*  Componente principal                                                      */
-/* -------------------------------------------------------------------------- */
 const DemandaSeguro = ({
   actualizarVisibilidadContenedor,
   contratoSeguroDom,
@@ -399,14 +419,19 @@ const DemandaSeguro = ({
     reset,
     formState: { errors },
   } = useForm({
-    defaultValues: { tipo_empresa: "", firma_representante_legal: "" },
+    defaultValues: {
+      tipo_empresa: "",
+      firma_representante_legal: "",
+      id_metodo_pago: "Transferencia",
+    },
   });
 
   const config = SEGUROS_DEMANDA[opcionSeguro];
   const fechaActual = useMemo(fechaLocalHoy, []);
 
-  const [seguros, setSeguros] = useState([]);
+  const [empresasContratadas, setEmpresasContratadas] = useState([]);
   const [representantes, setRepresentantes] = useState([]);
+  const [cargandoEmpresas, setCargandoEmpresas] = useState(false);
   const [firmaArchivo, setFirmaArchivo] = useState(null);
   const [firmaPreview, setFirmaPreview] = useState(null);
   const [errorFirma, setErrorFirma] = useState("");
@@ -417,51 +442,74 @@ const DemandaSeguro = ({
   const representanteSeleccionado = watch("firma_representante_legal");
   const fechaInicio = watch("fecha_inicio");
 
-  const empresaEncontrada = seguros.find(
-    (s) => s.razon_social === empresaSeleccionada,
+  const segurosDisponibles = useMemo(() => {
+    const vistos = new Set();
+    return empresasContratadas.filter((s) => {
+      const razon =
+        typeof s?.razon_social === "string" ? s.razon_social.trim() : "";
+      if (!s?.id_empresa || !razon) return false;
+      const clave = razon.toLowerCase();
+      if (vistos.has(clave)) return false;
+      vistos.add(clave);
+      return true;
+    });
+  }, [empresasContratadas]);
+
+  const empresaEncontrada = useMemo(
+    () =>
+      segurosDisponibles.find(
+        (s) => s.razon_social.trim() === (empresaSeleccionada ?? "").trim(),
+      ) ?? null,
+    [segurosDisponibles, empresaSeleccionada],
   );
 
   const representanteActual = representantes.find(
-    (r) => r.nombre === representanteSeleccionado,
+    (r) => obtenerNombreRepresentante(r) === representanteSeleccionado,
   );
 
   useEffect(() => {
     let cancelado = false;
 
-    reset({ tipo_empresa: "", firma_representante_legal: "" });
-    setSeguros([]);
+    reset({
+      tipo_empresa: "",
+      firma_representante_legal: "",
+      id_metodo_pago: "Transferencia",
+    });
+    setEmpresasContratadas([]);
     setRepresentantes([]);
     setFirmaArchivo(null);
+    setFirmaPreview(null);
     setErrorFirma("");
     setErrorEnvio("");
 
-    if (!config) return;
+    if (!config?.idTipo) return;
 
-    const cargar = async () => {
-      const [resEmpresas, resRepresentantes] = await Promise.allSettled([
-        axios.get(`/API/ctss_tipos_seguros/${config.idTipo}`),
-        axios.get(`/API/ctss_representantes_legales/${config.idTipo}`),
-      ]);
-
-      if (cancelado) return;
-
-      if (resEmpresas.status === "fulfilled") {
-        setSeguros(resEmpresas.value.data ?? []);
-      } else {
-        console.error("Error al cargar los prestadores:", resEmpresas.reason);
-      }
-
-      if (resRepresentantes.status === "fulfilled") {
-        setRepresentantes(resRepresentantes.value.data ?? []);
+    const cargarEmpresasContratadas = async () => {
+      setCargandoEmpresas(true);
+      try {
+        const { data } = await axios.get(
+          `/API/ctss_contratos/empresas_contratadas/${config.idTipo}`,
+        );
+        if (!cancelado) {
+          setEmpresasContratadas(extraerLista(data));
+        }
+      } catch (error) {
+        if (!cancelado) {
+          console.error("Error al cargar aseguradoras contratadas:", error);
+          setEmpresasContratadas([]);
+        }
+      } finally {
+        if (!cancelado) {
+          setCargandoEmpresas(false);
+        }
       }
     };
 
-    cargar();
+    cargarEmpresasContratadas();
     return () => {
       cancelado = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [opcionSeguro]);
+  }, [config, reset]);
 
   useEffect(() => {
     if (!firmaArchivo) {
@@ -480,9 +528,10 @@ const DemandaSeguro = ({
       const { data } = await axios.get(
         `/API/ctss_representantes_legales/${encodeURIComponent(razonSocial)}`,
       );
-      setRepresentantes(data ?? []);
+      setRepresentantes(extraerLista(data));
     } catch (error) {
-      console.error("Error al cargar los representantes:", error);
+      console.error("Error al cargar representantes legales:", error);
+      setRepresentantes([]);
     }
   };
 
@@ -509,39 +558,32 @@ const DemandaSeguro = ({
       setFirmaArchivo(archivoEnMemoria);
     } catch (error) {
       console.error("Error al leer el archivo en memoria:", error);
-      setErrorFirma(
-        "No se pudo leer el archivo seleccionado. Inténtelo de nuevo.",
-      );
+      setErrorFirma("No se pudo leer el archivo seleccionado.");
     }
   };
 
   const cerrarFormulario = () => {
     setFirmaArchivo(null);
-    if (typeof actualizarVisibilidadContenedor === "function") {
-      if (contratoServicioDom) {
-        actualizarVisibilidadContenedor(contratoServicioDom, false);
-      }
-      if (contratoSeguroDom) {
-        actualizarVisibilidadContenedor(contratoSeguroDom, false);
-      }
+    setFirmaPreview(null);
+    if (contratoServicioDom) {
+      actualizarVisibilidadContenedor?.(contratoServicioDom, false);
+    }
+    if (contratoSeguroDom) {
+      actualizarVisibilidadContenedor?.(contratoSeguroDom, false);
     }
     reset();
-    if (typeof redireccionarNuevoContrato === "function") {
-      redireccionarNuevoContrato();
-    }
+    redireccionarNuevoContrato?.();
   };
 
   const cancelar = () => {
-    if (typeof setOpcionServicio === "function") {
-      setOpcionServicio("Tipo de Seguro");
-    }
+    setOpcionServicio?.("Tipo de Seguro");
     cerrarFormulario();
   };
 
   const onSubmit = async (datos) => {
     if (!empresaEncontrada) {
       setErrorEnvio(
-        "Solo puede demandar a una empresa registrada que cuente con contrato.",
+        "Solo puede demandar a una empresa que cuente con contrato registrado.",
       );
       return;
     }
@@ -566,42 +608,38 @@ const DemandaSeguro = ({
         formularioImagen,
       );
 
+      const nombreArchivoEncriptado =
+        dataImagen?.filename ??
+        (dataImagen?.url ? dataImagen.url.split("/").pop() : null) ??
+        firmaArchivo.name;
+
       const fechaIncidenteFinal =
         datos.fecha_incidente || datos.fecha_inicio || fechaLocalHoy();
 
       await axios.post("/API/ctss_demandas", {
         ...datos,
+        tipo_empresa: empresaEncontrada.razon_social.trim(),
         id_empresa: empresaEncontrada.id_empresa,
+        id_tipo_contrato: config.idTipo,
         fecha_incidente: fechaIncidenteFinal,
         fecha_emision: datos.fecha_emision || fechaLocalHoy(),
         descripcion_incidente:
           datos.descripcion_incidente ||
-          `Demanda por ${config.etiquetaTipo} contra ${empresaSeleccionada}`,
-        firma_paquete_turistico: dataImagen?.url ?? `/${firmaArchivo.name}`,
+          `Demanda por ${config.etiquetaTipo} contra ${empresaEncontrada.razon_social.trim()}`,
+        firma_paquete_turistico: nombreArchivoEncriptado,
         tipo_contrato: opcionSeguro,
       });
 
-      if (typeof setOpcionServicio === "function") {
-        setOpcionServicio("Tipo de Seguro");
-      }
+      setOpcionServicio?.("Tipo de Seguro");
       cerrarFormulario();
-      if (typeof loadingData === "function") {
-        loadingData(true);
-      }
+      loadingData?.(true);
     } catch (error) {
       console.error("Error al registrar demanda:", error);
-      console.error("Detalle del error:", {
-        name: error?.name,
-        message: error?.message,
-        code: error?.code,
-        status: error?.response?.status,
-        data: error?.response?.data,
-      });
       setErrorEnvio(
         error?.response?.data?.error ||
           error?.response?.data?.message ||
           error?.message ||
-          "No se pudo registrar la demanda. Revise los datos e inténtelo de nuevo.",
+          "No se pudo registrar la demanda.",
       );
     } finally {
       setEnviando(false);
@@ -611,7 +649,12 @@ const DemandaSeguro = ({
   if (!config) return null;
 
   const { clausulaI, clausulaII, clausulaIII, clausulaVI } = config;
-  const nombreEmpresa = empresaSeleccionada || SIN_SERVICIO;
+  const nombreEmpresa = empresaEncontrada
+    ? empresaEncontrada.razon_social.trim()
+    : SIN_SERVICIO;
+  const firmaRepresentanteUrl = resolverUrlFirma(
+    representanteActual?.firma_representante_legal,
+  );
 
   return (
     <section
@@ -630,8 +673,8 @@ const DemandaSeguro = ({
             {config.titulo}
           </h1>
           <p className={stylesContrato.p} style={ui.subtitle}>
-            Seleccione el prestador y el representante legal para desplegar las
-            cláusulas de la demanda.
+            Solo se listan empresas que ya tienen contrato registrado en este
+            seguro.
           </p>
         </header>
 
@@ -641,32 +684,45 @@ const DemandaSeguro = ({
             <select
               className={stylesContrato.opciones}
               style={ui.input}
+              disabled={cargandoEmpresas || segurosDisponibles.length === 0}
               {...register("tipo_empresa", {
-                required: "Seleccione el prestador del seguro",
+                required: "Seleccione una empresa contratada del seguro",
+                validate: (valor) =>
+                  segurosDisponibles.some(
+                    (s) => s.razon_social.trim() === (valor ?? "").trim(),
+                  ) || "Solo puede demandar a una empresa con contrato.",
                 onChange: (e) => {
+                  const seleccion = e.target.value;
                   setValue("firma_representante_legal", "");
-                  cargarRepresentantes(e.target.value);
+                  const existe = segurosDisponibles.some(
+                    (s) => s.razon_social.trim() === seleccion.trim(),
+                  );
+                  if (existe) {
+                    cargarRepresentantes(seleccion);
+                  } else {
+                    setRepresentantes([]);
+                  }
                 },
               })}
             >
-              <option value="">Seleccione</option>
-              {seguros.map((s, i) => (
-                <option key={s.id_empresa ?? i} value={s.razon_social}>
-                  {s.razon_social}
-                </option>
-              ))}
+              <option value="">
+                {cargandoEmpresas
+                  ? "Cargando empresas contratadas..."
+                  : segurosDisponibles.length > 0
+                    ? "Seleccione una empresa contratada"
+                    : "No hay empresas contratadas"}
+              </option>
+              {segurosDisponibles.map((s) => {
+                const razon = s.razon_social.trim();
+                return (
+                  <option key={s.id_empresa} value={razon}>
+                    {razon}
+                  </option>
+                );
+              })}
             </select>
           </p>
           <ErrorCampo error={errors.tipo_empresa} />
-
-          {empresaSeleccionada && !empresaEncontrada && (
-            <ErrorCampo
-              error={{
-                message:
-                  "La empresa seleccionada no está registrada en el sistema.",
-              }}
-            />
-          )}
 
           <p className={stylesContrato.p} style={ui.row}>
             <span>Tipo de Seguro:</span>
@@ -678,16 +734,29 @@ const DemandaSeguro = ({
             <select
               className={stylesContrato.opciones}
               style={ui.input}
+              disabled={!empresaEncontrada || representantes.length === 0}
               {...register("firma_representante_legal", {
                 required: "Seleccione el representante legal",
               })}
             >
-              <option value="">Seleccione</option>
-              {representantes.map((r, i) => (
-                <option key={r.id_representante_legal ?? i} value={r.nombre}>
-                  {r.nombre}
-                </option>
-              ))}
+              <option value="">
+                {!empresaEncontrada
+                  ? "Primero seleccione una empresa contratada"
+                  : representantes.length > 0
+                    ? "Seleccione"
+                    : "Sin representantes registrados"}
+              </option>
+              {representantes.map((r, i) => {
+                const nombre = obtenerNombreRepresentante(r);
+                return (
+                  <option
+                    key={r.id_representante_legal ?? r.id ?? i}
+                    value={nombre}
+                  >
+                    {nombre || `Representante #${i + 1}`}
+                  </option>
+                );
+              })}
             </select>
           </p>
           <ErrorCampo error={errors.firma_representante_legal} />
@@ -698,7 +767,7 @@ const DemandaSeguro = ({
           </p>
         </Clausula>
 
-        {representanteSeleccionado && (
+        {empresaEncontrada && (
           <>
             <Clausula titulo={`Cláusula I: ${clausulaI.titulo}`}>
               <p className={stylesContrato.p} style={{ margin: 0 }}>
@@ -711,9 +780,7 @@ const DemandaSeguro = ({
               </ul>
               <p className={stylesContrato.p} style={ui.row}>
                 <span>{config.aplicaA}</span>
-                <span
-                  style={empresaSeleccionada ? ui.activeTag : ui.pendingTag}
-                >
+                <span style={empresaEncontrada ? ui.activeTag : ui.pendingTag}>
                   {nombreEmpresa}
                 </span>
               </p>
@@ -876,11 +943,11 @@ const DemandaSeguro = ({
                   style={ui.sigCard}
                 >
                   <section style={ui.sigBox}>
-                    {representanteActual?.firma_representante_legal ? (
+                    {firmaRepresentanteUrl ? (
                       <Image
-                        src={representanteActual.firma_representante_legal}
-                        alt={`Firma de ${representanteActual.nombre}`}
-                        title={representanteActual.nombre}
+                        src={firmaRepresentanteUrl}
+                        alt={`Firma de ${obtenerNombreRepresentante(representanteActual)}`}
+                        title={obtenerNombreRepresentante(representanteActual)}
                         width={220}
                         height={120}
                         unoptimized
@@ -926,7 +993,7 @@ const DemandaSeguro = ({
                   </section>
 
                   <input
-                    id="firmaPaquetesTuristicosDemanda"
+                    id="firmaPaquetesTuristicosDemandaSeguro"
                     type="file"
                     accept=".png, .jpg, .jpeg"
                     onChange={manejarArchivoFirma}
@@ -934,7 +1001,7 @@ const DemandaSeguro = ({
                   />
                   <label
                     className={stylesContrato.boton}
-                    htmlFor="firmaPaquetesTuristicosDemanda"
+                    htmlFor="firmaPaquetesTuristicosDemandaSeguro"
                     style={ui.uploadBtn}
                   >
                     {firmaArchivo

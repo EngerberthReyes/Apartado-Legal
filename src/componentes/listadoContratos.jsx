@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
-import { socket } from "@/libs/socket.js";
+import { socket } from "@/libreria/socket.js";
 import BuscadorContratos from "./buscadorContratos.jsx";
 import BuscadorContratosSeguros from "./buscadorContratosSeguros.jsx";
 import LoadingLista from "./loadingLista.jsx";
@@ -217,6 +217,61 @@ const ui = {
     color: "#94a3b8",
     fontSize: "0.95rem",
   },
+  avisoBloqueo: {
+    position: "fixed",
+    left: "1rem",
+    bottom: "5rem",
+    zIndex: 1000,
+    maxWidth: "420px",
+    width: "calc(100% - 2.5rem)",
+    padding: "1rem 1.15rem",
+    borderRadius: "14px",
+    background: "linear-gradient(135deg, #1e1b4b 0%, #0f172a 100%)",
+    border: "1px solid #f59e0b88",
+    boxShadow: "0 18px 40px rgba(0, 0, 0, 0.55)",
+    color: "#f8fafc",
+    display: "flex",
+    flexDirection: "column",
+    gap: "0.45rem",
+  },
+  avisoHeader: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "0.75rem",
+  },
+  avisoBadge: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "0.4rem",
+    fontSize: "0.76rem",
+    fontWeight: 700,
+    letterSpacing: "0.04em",
+    textTransform: "uppercase",
+    color: "#fbbf24",
+  },
+  avisoTitulo: {
+    margin: 0,
+    fontSize: "0.98rem",
+    fontWeight: 700,
+    color: "#ffffff",
+  },
+  avisoTexto: {
+    margin: 0,
+    fontSize: "0.86rem",
+    lineHeight: 1.5,
+    color: "#cbd5e1",
+  },
+  avisoCerrarBtn: {
+    padding: "0.25rem 0.6rem",
+    borderRadius: "6px",
+    border: "1px solid #475569",
+    backgroundColor: "#1e293b",
+    color: "#f8fafc",
+    fontSize: "0.75rem",
+    fontWeight: 600,
+    cursor: "pointer",
+  },
   floatingBanner: {
     position: "fixed",
     bottom: "1.25rem",
@@ -281,6 +336,7 @@ const ListadoContratos = ({
   const [listadoDeSeguros, setListadoDeSeguros] = useState(false);
   const [sinBaseDatosLocal, setSinBaseDatosLocal] = useState(false);
   const [ocultadoPorUsuario, setOcultadoPorUsuario] = useState(false);
+  const [avisoEliminacion, setAvisoEliminacion] = useState(null);
 
   const [contratosLocales, setContratosLocales] = useState(
     datosIniciales ?? [],
@@ -293,6 +349,17 @@ const ListadoContratos = ({
   const [weaActivaEliminarLocal, setWeaActivaEliminarLocal] = useState(false);
 
   const timerEliminarRef = useRef(null);
+  const timerAvisoRef = useRef(null);
+
+  const mostrarAvisoEliminacion = useCallback((titulo, detalle) => {
+    setAvisoEliminacion({ titulo, detalle });
+    if (timerAvisoRef.current) {
+      clearTimeout(timerAvisoRef.current);
+    }
+    timerAvisoRef.current = setTimeout(() => {
+      setAvisoEliminacion(null);
+    }, 6000);
+  }, []);
 
   useEffect(() => {
     setContratosLocales(datosIniciales ?? []);
@@ -355,6 +422,9 @@ const ListadoContratos = ({
       if (timerEliminarRef.current) {
         clearTimeout(timerEliminarRef.current);
       }
+      if (timerAvisoRef.current) {
+        clearTimeout(timerAvisoRef.current);
+      }
     };
   }, []);
 
@@ -399,7 +469,6 @@ const ListadoContratos = ({
     loadingDataRef.current = loadingData;
   });
 
-  // A. Escuchar cambios externos emitidos por el servidor
   useEffect(() => {
     const manejarActualizacion = () => {
       loadingDataRef.current?.();
@@ -481,39 +550,43 @@ const ListadoContratos = ({
     setModalAbierto(true);
   };
 
-  // B. Avisar cuando se elimina un contrato
   const eliminarContrato = async (id) => {
-    salirHover();
-    const contrato = await obtenerContrato(id);
+    const [contrato] = await obtenerContrato(id);
+    const nombreEmpresa = contrato?.razon_social
+      ? ` de ${contrato.razon_social}`
+      : "";
+
     try {
       await axios.delete(`/API/ctss_contratos/${id}`);
       setSinBaseDatosLocal(false);
       setOcultadoPorUsuario(false);
+
+      // Quitar de inmediato en la UI local
+      setContratosLocales((prev) =>
+        (prev ?? []).filter((c) => Number(c.id_contrato) !== Number(id)),
+      );
+
+      // Pedir recarga al padre si existe
+      loadingData?.();
+
+      // Emitir el evento que escuche el servidor/cliente
       socket.emit("cambio-en-contratos");
+      socket.emit("actualizar-contratos");
     } catch (error) {
-      console.error("Error al eliminar en API:", error);
-      setSinBaseDatosLocal(true);
-      setOcultadoPorUsuario(false);
+      if (error?.response?.status === 409) {
+        mostrarAvisoEliminacion(
+          `Contrato${nombreEmpresa} protegido`,
+          error?.response?.data?.error ||
+            "Este contrato tiene demandas o incidentes asociados y no puede eliminarse mientras existan registros vinculados.",
+        );
+        return;
+      }
+      mostrarAvisoEliminacion(
+        "No se pudo eliminar el contrato",
+        error?.response?.data?.error ||
+          "Ocurrió un inconveniente al intentar eliminar el contrato. Inténtalo de nuevo.",
+      );
     }
-
-    setContratosLocales((prev) =>
-      (prev ?? []).filter((c) => Number(c.id_contrato) !== Number(id)),
-    );
-
-    activarEliminar(contrato);
-    activarVisualizar(false);
-    activarEditar([]);
-    setElementoSeleccionado([]);
-    setModalAbierto(false);
-
-    if (timerEliminarRef.current) {
-      clearTimeout(timerEliminarRef.current);
-    }
-    timerEliminarRef.current = setTimeout(() => {
-      activarEliminar([]);
-    }, 3000);
-
-    loadingData?.();
   };
 
   const entrarFila = (indice) => {
@@ -615,7 +688,6 @@ const ListadoContratos = ({
         handleClick={alternarModal}
       />
 
-      {/* C. Avisar cuando se edita un contrato */}
       <EditarContrato
         editar={estadoEditar}
         loadingData={() => {
@@ -647,12 +719,29 @@ const ListadoContratos = ({
         especialActivo={especialActivo}
       />
 
+      {avisoEliminacion && (
+        <aside role="alert" aria-live="assertive" style={ui.avisoBloqueo}>
+          <div style={ui.avisoHeader}>
+            <span style={ui.avisoBadge}>Aviso de integridad</span>
+            <button
+              type="button"
+              style={ui.avisoCerrarBtn}
+              onClick={() => setAvisoEliminacion(null)}
+            >
+              Cerrar
+            </button>
+          </div>
+          <h3 style={ui.avisoTitulo}>{avisoEliminacion.titulo}</h3>
+          <p style={ui.avisoTexto}>{avisoEliminacion.detalle}</p>
+        </aside>
+      )}
+
       <section style={ui.wrapper}>
         <section style={ui.topBar}>
           <section>
             <h1 style={ui.title}>{tituloLista}</h1>
             <p style={ui.subMeta}>
-              {elementosFiltrados.length}{" "}
+              {elementosFiltrados.length.toString().padStart(2, "0")}{" "}
               {elementosFiltrados.length === 1
                 ? "registro encontrado"
                 : "registros encontrados"}{" "}

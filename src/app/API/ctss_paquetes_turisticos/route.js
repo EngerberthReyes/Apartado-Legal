@@ -1,18 +1,47 @@
 import { NextResponse } from "next/server";
-import { ejecutarConsulta } from "@/libs/db.js";
+import { ejecutarConsulta } from "@/libreria/libreria.js";
 
 export const GET = async () => {
-  const resultado = await ejecutarConsulta(
-    "select costo from ctss_paquetes_turisticos as pt, ctss_tipos_servicios as ts where pt.id_paquete_turistico = ts.id_paquete_turistico",
-  );
+  try {
+    const resultado = await ejecutarConsulta(
+      `SELECT pt.costo
+       FROM ctss_paquetes_turisticos AS pt
+       INNER JOIN ctss_tipos_servicios AS ts
+         ON pt.id_paquete_turistico = ts.id_paquete_turistico`,
+    );
 
-  return NextResponse.json(resultado);
+    return NextResponse.json(resultado);
+  } catch (error) {
+    console.error("Error en GET costo:", error);
+    return NextResponse.json(
+      { error: "Error al obtener el costo de los paquetes turísticos." },
+      { status: 500 },
+    );
+  }
 };
 
-export const POST = async () => {
-  const resultado = await ejecutarConsulta(
-    "select capacidad from ctss_paquetes_turisticos as pt, ctss_tipos_servicios as ts where pt.id_paquete_turistico = ts.id_paquete_turistico",
-  );
+export const POST = async (request) => {
+  try {
+    const body = await request.json().catch(() => ({}));
 
-  return NextResponse.json(resultado);
+    // Reemplaza este SELECT por el INSERT/UPDATE correspondiente si este POST debe crear o modificar datos
+    const resultado = await ejecutarConsulta(
+      `SELECT pt.capacidad
+       FROM ctss_paquetes_turisticos AS pt
+       INNER JOIN ctss_tipos_servicios AS ts
+         ON pt.id_paquete_turistico = ts.id_paquete_turistico`,
+    );
+
+    return NextResponse.json({
+      ok: true,
+      datosRecibidos: body,
+      resultado,
+    });
+  } catch (error) {
+    console.error("Error en POST capacidad:", error);
+    return NextResponse.json(
+      { error: "Error al procesar la solicitud de capacidad." },
+      { status: 500 },
+    );
+  }
 };

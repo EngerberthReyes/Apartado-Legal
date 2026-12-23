@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import stylesContrato from "./styles-nuevocontrato.module.css";
 
+const CARPETA_FIRMAS = "/Firmas_de_Representantes_Subidos";
+
 const obtenerFechaCorta = (fecha) => {
   if (!fecha) return "No especificada";
 
@@ -38,6 +40,56 @@ const obtenerFechaCorta = (fecha) => {
   return texto.split("T")[0];
 };
 
+const resolverUrlFirma = (valorFirma) => {
+  if (!valorFirma || typeof valorFirma !== "string") return "";
+  const limpio = valorFirma.trim();
+  if (!limpio) return "";
+
+  if (limpio.startsWith("http://") || limpio.startsWith("https://")) {
+    return limpio;
+  }
+
+  const sinPrefijoPublic = limpio.replace(/^\/?public\//i, "");
+  const partes = sinPrefijoPublic.split(/[/\\]/).filter(Boolean);
+  const nombreArchivo = partes[partes.length - 1];
+
+  if (!nombreArchivo) return "";
+  return `${CARPETA_FIRMAS}/${encodeURIComponent(nombreArchivo)}`;
+};
+
+const FirmaImagen = ({ valorFirma, alt, title, style }) => {
+  const [errorCarga, setErrorCarga] = useState(false);
+  const src = resolverUrlFirma(valorFirma);
+
+  if (!src || errorCarga) {
+    return (
+      <span
+        style={{
+          color: "#64748b",
+          fontSize: "0.9rem",
+          display: "inline-block",
+          marginBottom: "10px",
+        }}
+      >
+        Firma no disponible
+      </span>
+    );
+  }
+
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      title={title}
+      width={240}
+      height={240}
+      unoptimized
+      style={style}
+      onError={() => setErrorCarga(true)}
+    />
+  );
+};
+
 const ContratoServicioPlantilla = ({
   servicios = [],
   especialActivo,
@@ -50,7 +102,7 @@ const ContratoServicioPlantilla = ({
 
   useEffect(() => {
     const idContrato = listaServicios[0]?.id_tipo_contrato ?? null;
-    setTipoContratoId(idContrato);
+    setTipoContratoId(idContrato != null ? Number(idContrato) : null);
   }, [listaServicios]);
 
   const imprimirContratoServicio = useCallback(() => {
@@ -84,6 +136,11 @@ const ContratoServicioPlantilla = ({
               color: #111111;
               padding: 1rem;
             }
+            img {
+              max-width: 240px;
+              max-height: 240px;
+              object-fit: contain;
+            }
           </style>
         </head>
         <body>
@@ -95,6 +152,15 @@ const ContratoServicioPlantilla = ({
     ventanaImpresion.focus();
     ventanaImpresion.print();
   }, []);
+
+  const estiloFirma = {
+    borderRadius: "0.5rem",
+    boxShadow: "#eeeeee17 0.5rem 0.5rem 1rem, #eeeeee17 -0.5em -0.5rem 1rem",
+    marginBottom: "10px",
+    objectFit: "contain",
+    maxHeight: "240px",
+    width: "auto",
+  };
 
   return (
     <>
@@ -390,28 +456,19 @@ const ContratoServicioPlantilla = ({
             style={{
               columnGap: "2rem",
               wordBreak: "break-word",
-              flexColumn: "column",
+              flexDirection: "column",
             }}
           >
             <section
               className={stylesContrato.contenedorFirmaInterno}
               style={{ width: "50%" }}
             >
-              {contratoPrincipal.firma_representante_legal && (
-                <Image
-                  src={contratoPrincipal.firma_representante_legal}
-                  alt="Firma del Representante Legal"
-                  title="Firma del Representante Legal"
-                  width={240}
-                  height={240}
-                  style={{
-                    borderRadius: "0.5rem",
-                    boxShadow:
-                      "#eeeeee17 0.5rem 0.5rem 1rem, #eeeeee17 -0.5em -0.5rem 1rem",
-                    marginBottom: "10px",
-                  }}
-                />
-              )}
+              <FirmaImagen
+                valorFirma={contratoPrincipal.firma_representante_legal}
+                alt="Firma del Representante Legal"
+                title="Firma del Representante Legal"
+                style={estiloFirma}
+              />
               <p style={{ fontSize: "20px" }}>Firma del Representante Legal</p>
             </section>
 
@@ -419,21 +476,12 @@ const ContratoServicioPlantilla = ({
               className={stylesContrato.contenedorFirmaInterno}
               style={{ width: "100%", textAlign: "center" }}
             >
-              {contratoPrincipal.firma_paquete_turistico && (
-                <Image
-                  src={contratoPrincipal.firma_paquete_turistico}
-                  alt="Firma de Nuestra Empresa Turística"
-                  title="Firma de Nuestra Empresa Turística"
-                  width={240}
-                  height={240}
-                  style={{
-                    borderRadius: "0.5rem",
-                    boxShadow:
-                      "#eeeeee17 0.5rem 0.5rem 1rem, #eeeeee17 -0.5em -0.5rem 1rem",
-                    marginBottom: "10px",
-                  }}
-                />
-              )}
+              <FirmaImagen
+                valorFirma={contratoPrincipal.firma_paquete_turistico}
+                alt="Firma de Nuestra Empresa Turística"
+                title="Firma de Nuestra Empresa Turística"
+                style={estiloFirma}
+              />
               <p style={{ fontSize: "20px" }}>
                 Firma del Representante de Paquetes Turísticos
               </p>

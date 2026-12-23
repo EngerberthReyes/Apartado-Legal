@@ -1,18 +1,47 @@
 import { NextResponse } from "next/server";
-import { ejecutarConsulta } from "@/libs/db.js";
+import { ejecutarConsulta } from "@/libreria/libreria.js";
 
 export const GET = async () => {
-  const resultado = await ejecutarConsulta(
-    "select tipo_pago from ctss_metodos_pagos as mp, ctss_contratos as c where c.id_metodo_pago = mp.id_metodo_pago",
-  );
+  try {
+    const resultado = await ejecutarConsulta(
+      `SELECT mp.tipo_pago
+       FROM ctss_metodos_pagos AS mp
+       INNER JOIN ctss_contratos AS c
+         ON c.id_metodo_pago = mp.id_metodo_pago`,
+    );
 
-  return NextResponse.json(resultado);
+    return NextResponse.json(resultado);
+  } catch (error) {
+    console.error("Error en GET métodos de pago:", error);
+    return NextResponse.json(
+      { error: "Error al obtener los métodos de pago." },
+      { status: 500 },
+    );
+  }
 };
 
-export const POST = async () => {
-  const resultado = await ejecutarConsulta(
-    "select capacidad from ctss_paquetes_turisticos as pt, ctss_tipos_servicios as ts where pt.id_paquete_turistico = ts.id_paquete_turistico",
-  );
+export const POST = async (request) => {
+  try {
+    const body = await request.json().catch(() => ({}));
 
-  return NextResponse.json(resultado);
+    // Si este endpoint debe insertar un registro, reemplaza este SELECT por su INSERT correspondiente
+    const resultado = await ejecutarConsulta(
+      `SELECT pt.capacidad
+       FROM ctss_paquetes_turisticos AS pt
+       INNER JOIN ctss_tipos_servicios AS ts
+         ON pt.id_paquete_turistico = ts.id_paquete_turistico`,
+    );
+
+    return NextResponse.json({
+      ok: true,
+      datosRecibidos: body,
+      resultado,
+    });
+  } catch (error) {
+    console.error("Error en POST:", error);
+    return NextResponse.json(
+      { error: "Error al procesar la solicitud." },
+      { status: 500 },
+    );
+  }
 };

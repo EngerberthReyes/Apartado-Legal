@@ -1,13 +1,38 @@
 import { NextResponse } from "next/server";
-import { ejecutarConsulta } from "@/libs/db.js";
+import { ejecutarConsulta } from "@/libreria/libreria.js";
+
+function esEnteroPositivo(valor) {
+  const num = Number(valor);
+  return Number.isInteger(num) && num > 0 ? num : null;
+}
 
 export const GET = async (request, context) => {
-  const { id } = await context.params;
+  try {
+    const { id } = await context.params;
+    const idTipoEmpresa = esEnteroPositivo(id);
 
-  const resultado = await ejecutarConsulta(
-    "select razon_social from ctss_empresas as e join ctss_tipos_de_empresas as te on te.id_tipo_empresa = e.id_tipo_empresa where te.id_tipo_empresa = ?;",
-    [Number(id)],
-  );
+    if (!idTipoEmpresa) {
+      return NextResponse.json(
+        { error: "ID de tipo de empresa no válido." },
+        { status: 400 },
+      );
+    }
 
-  return NextResponse.json(resultado);
+    const resultado = await ejecutarConsulta(
+      `SELECT e.razon_social
+       FROM ctss_empresas AS e
+       JOIN ctss_tipos_de_empresas AS te
+         ON te.id_tipo_empresa = e.id_tipo_empresa
+       WHERE te.id_tipo_empresa = ?;`,
+      [idTipoEmpresa],
+    );
+
+    return NextResponse.json(resultado);
+  } catch (error) {
+    console.error("Error en GET empresas por tipo:", error);
+    return NextResponse.json(
+      { error: "Error al obtener las empresas." },
+      { status: 500 },
+    );
+  }
 };

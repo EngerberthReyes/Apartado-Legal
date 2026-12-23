@@ -39,7 +39,7 @@ const extraerListaApi = (payload) => {
   return [];
 };
 
-const Index = () => {
+const Contratos = () => {
   const router = useRouter();
 
   const [seccionExpandida, setSeccionExpandida] = useState(false);
@@ -222,4 +222,4 @@ const Index = () => {
   );
 };
 
-export default Index;
+export default Contratos;

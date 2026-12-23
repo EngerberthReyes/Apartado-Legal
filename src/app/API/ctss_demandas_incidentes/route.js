@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ejecutarConsulta } from "@/libs/db.js";
+import { conexion, ejecutarConsulta } from "@/libreria/libreria.js";
 
 const extraerFilas = (resultado) => {
   if (!Array.isArray(resultado)) return [];
@@ -59,6 +59,8 @@ JOIN
 };
 
 export const POST = async (request) => {
+  const conn = await conexion.getConnection();
+
   try {
     const requestBody = await request.json();
     const empresaSolicitada = limpiarTexto(requestBody.tipo_empresa);
@@ -70,7 +72,6 @@ export const POST = async (request) => {
       );
     }
 
-    // 1. Verificar que la empresa exista y tenga un contrato asociado
     const queryEmpresa = `
 SELECT
     c.id_contrato,
@@ -86,12 +87,11 @@ ORDER BY
     c.id_contrato DESC
 LIMIT 1;
 `;
-    const resultEmpresa = await ejecutarConsulta(queryEmpresa, [
+    const [filasEmpresa] = await conn.execute(queryEmpresa, [
       empresaSolicitada,
     ]);
-    const filasEmpresa = extraerFilas(resultEmpresa);
 
-    if (filasEmpresa.length === 0) {
+    if (!filasEmpresa?.length) {
       return NextResponse.json(
         { error: "No se encontró contrato para la empresa indicada." },
         { status: 404 },
@@ -110,53 +110,47 @@ LIMIT 1;
       limpiarTexto(requestBody.descripcion_incidente) ||
       `Demanda por ${limpiarTexto(requestBody.tipo_contrato) || "servicio"} contra ${empresaSolicitada}`;
 
-    // 2. Insertar en ctss_incidentes
-    const queryInsercionIncidentes = `
-INSERT INTO ctss_incidentes
-    (id_contrato, descripcion_incidente, fecha_incidente)
-VALUES
-    (?, ?, ?);
-`;
+    await conn.beginTransaction();
 
-    const insercionIncidentes = await ejecutarConsulta(
-      queryInsercionIncidentes,
+    const [metaIncidente] = await conn.execute(
+      `INSERT INTO ctss_incidentes
+          (id_contrato, descripcion_incidente, fecha_incidente)
+       VALUES
+          (?, ?, ?);`,
       [idContrato, descripcionFinal, fechaIncidenteFinal],
     );
 
-    const idIncidente =
-      insercionIncidentes?.insertId ??
-      insercionIncidentes?.[0]?.insertId ??
-      null;
+    const idIncidente = metaIncidente?.insertId ?? null;
 
     if (!idIncidente) {
-      return NextResponse.json(
-        { error: "No se pudo obtener el ID del incidente registrado." },
-        { status: 500 },
-      );
+      throw new Error("No se pudo obtener el ID del incidente registrado.");
     }
 
-    // 3. Insertar en ctss_demandas vinculado al incidente
-    const queryDemandas = `
-INSERT INTO ctss_demandas
-    (id_incidente, fecha_emision)
-VALUES
-    (?, ?);
-`;
+    const [metaDemanda] = await conn.execute(
+      `INSERT INTO ctss_demandas
+          (id_incidente, fecha_emision)
+       VALUES
+          (?, ?);`,
+      [idIncidente, fechaEmisionFinal],
+    );
 
-    const insercionDemanda = await ejecutarConsulta(queryDemandas, [
-      idIncidente,
-      fechaEmisionFinal,
-    ]);
+    await conn.commit();
 
     return NextResponse.json({
       ok: true,
       id_contrato: idContrato,
       id_incidente: idIncidente,
-      id_demanda:
-        insercionDemanda?.insertId ?? insercionDemanda?.[0]?.insertId ?? null,
+      id_demanda: metaDemanda?.insertId ?? null,
     });
   } catch (error) {
+    try {
+      await conn.rollback();
+    } catch (rollbackError) {
+      console.error("Error al revertir la transacción:", rollbackError);
+    }
     console.error("Error al insertar datos en la base de datos:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
+  } finally {
+    conn.release();
   }
 };

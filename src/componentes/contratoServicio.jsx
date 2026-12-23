@@ -116,6 +116,22 @@ const SERVICIOS = {
   },
 };
 
+const resolverConfigServicio = (opcion) => {
+  if (!opcion || typeof opcion !== "string") return null;
+  if (SERVICIOS[opcion]) return SERVICIOS[opcion];
+  const normalizada = opcion
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  if (normalizada.includes("hosped")) return SERVICIOS.Hospedaje;
+  if (normalizada.includes("transp")) return SERVICIOS.Transporte;
+  if (normalizada.includes("restaur") || normalizada.includes("aliment")) {
+    return SERVICIOS["Restaurante (Alimentacion)"];
+  }
+  return null;
+};
+
 const fechaLocalHoy = () => {
   const d = new Date();
   const mes = String(d.getMonth() + 1).padStart(2, "0");
@@ -382,7 +398,10 @@ const ContratoServicio = ({
     defaultValues: VALORES_INICIALES_FORMULARIO,
   });
 
-  const config = SERVICIOS[opcionServicio];
+  const config = useMemo(
+    () => resolverConfigServicio(opcionServicio),
+    [opcionServicio],
+  );
   const fechaActual = useMemo(fechaLocalHoy, []);
 
   const [servicios, setServicios] = useState([]);
@@ -396,6 +415,18 @@ const ContratoServicio = ({
   const empresaSeleccionada = watch("tipo_empresa");
   const representanteSeleccionado = watch("firma_representante_legal");
   const fechaInicio = watch("fecha_inicio");
+
+  const serviciosDisponibles = useMemo(() => {
+    const vistos = new Set();
+    return servicios.filter((s) => {
+      const nombre = obtenerNombreEmpresa(s).trim();
+      if (!nombre) return false;
+      const clave = nombre.toLowerCase();
+      if (vistos.has(clave)) return false;
+      vistos.add(clave);
+      return true;
+    });
+  }, [servicios]);
 
   const representanteActual = representantes.find(
     (r) => obtenerNombreRepresentante(r) === representanteSeleccionado,
@@ -503,15 +534,21 @@ const ContratoServicio = ({
       const formularioImagen = new FormData();
       formularioImagen.append("file", firmaArchivo);
 
-      await axios.post("/API/ctss_contratos_imagenes", formularioImagen, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
+      const { data: dataImagen } = await axios.post(
+        "/API/ctss_contratos_imagenes",
+        formularioImagen,
+      );
+
+      const nombreArchivoEncriptado =
+        dataImagen?.filename ??
+        (dataImagen?.url ? dataImagen.url.split("/").pop() : null) ??
+        firmaArchivo.name;
 
       await axios.post("/API/ctss_contratos", {
         ...datos,
         id_metodo_pago:
           METODOS_PAGO_ID[datos.id_metodo_pago] ?? datos.id_metodo_pago,
-        firma_paquete_turistico: `/${firmaArchivo.name}`,
+        firma_paquete_turistico: nombreArchivoEncriptado,
         tipo_contrato: opcionServicio,
       });
 
@@ -521,14 +558,26 @@ const ContratoServicio = ({
     } catch (error) {
       console.error(error);
       setErrorEnvio(
-        "No se pudo crear el contrato. Revise los datos e inténtelo de nuevo.",
+        error?.response?.data?.error ||
+          error?.response?.data?.message ||
+          "No se pudo crear el contrato. Revise los datos e inténtelo de nuevo.",
       );
     } finally {
       setEnviando(false);
     }
   };
 
-  if (!config) return null;
+  if (!config) {
+    return (
+      <section style={ui.shell}>
+        <p style={{ margin: 0, color: "#cbd5e1" }}>
+          Seleccione un tipo de servicio válido para mostrar el formulario de
+          contrato (actual:{" "}
+          <strong>{String(opcionServicio || "Ninguno")}</strong>).
+        </p>
+      </section>
+    );
+  }
 
   const { clausulaI, clausulaII } = config;
   const nombreEmpresa = empresaSeleccionada || SIN_SERVICIO;
@@ -573,11 +622,11 @@ const ContratoServicio = ({
               })}
             >
               <option value="">Seleccione</option>
-              {servicios.map((s, i) => {
-                const textoEmpresa = obtenerNombreEmpresa(s);
+              {serviciosDisponibles.map((s, i) => {
+                const textoEmpresa = obtenerNombreEmpresa(s).trim();
                 return (
                   <option key={s.id_empresa ?? s.id ?? i} value={textoEmpresa}>
-                    {textoEmpresa || `Prestador #${i + 1}`}
+                    {textoEmpresa}
                   </option>
                 );
               })}

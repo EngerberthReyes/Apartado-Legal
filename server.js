@@ -15,8 +15,6 @@ app.prepare().then(() => {
 
   io.on("connection", (socket) => {
     console.log("Cliente conectado:", socket.id);
-
-    // Ejemplo: escuchar cuando se crea un contrato y avisar a todos
     socket.on("contrato-creado", (datos) => {
       io.emit("actualizar-tabla", datos);
     });

@@ -45,7 +45,7 @@ const extraerListaApi = (payload) => {
   return [];
 };
 
-const Index = () => {
+const Demandas = () => {
   const router = useRouter();
   const mountedRef = useRef(true);
 
@@ -294,4 +294,4 @@ const Index = () => {
   );
 };
 
-export default Index;
+export default Demandas;

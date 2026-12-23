@@ -10,14 +10,11 @@ import { NotificacionCreacion } from "./notificaciones/notificaciones-amarillas.
 const TAMANO_MAX_FIRMA = 5 * 1024 * 1024; // 5 MB
 const SIN_SERVICIO = "Servicio No Seleccionado";
 
-/* -------------------------------------------------------------------------- */
-/*  Configuración por tipo de servicio para demandas                          */
-/* -------------------------------------------------------------------------- */
 const SERVICIOS_DEMANDA = {
   Hospedaje: {
     idTipo: 1,
     titulo: "Demanda Para Servicios de Hospedajes",
-    prestadores: "Prestadores del Servicio de Hospedaje",
+    prestadores: "Prestadores del Servicio de Hospedaje (Con Contrato)",
     aplicaA: "Esta demanda de servicios de hospedaje se dirige a",
     clausulaI: {
       intro:
@@ -47,7 +44,7 @@ const SERVICIOS_DEMANDA = {
   Transporte: {
     idTipo: 2,
     titulo: "Demanda Para Servicios de Transportes",
-    prestadores: "Prestadores del Servicio de Transporte",
+    prestadores: "Prestadores del Servicio de Transporte (Con Contrato)",
     aplicaA: "Esta demanda de servicios de transporte se dirige a",
     clausulaI: {
       intro:
@@ -70,14 +67,15 @@ const SERVICIOS_DEMANDA = {
       ],
     },
     clausulaIII:
-      "Este servicio indica una cantidad máxima de personas en el medio de transporte o vehículo de:",
+      "Este servicio indica una cantidad máxima de personas en el medio de transporte o vehículo en el cual se transportará a los pasajeros de:",
     tituloIncumplimiento: "Cláusulas de Incumplimiento",
   },
 
   "Restaurante (Alimentacion)": {
     idTipo: 3,
     titulo: "Demanda de Servicio de Restaurante [Alimentación]",
-    prestadores: "Prestadores del Servicio de Restaurantes [Alimentación]",
+    prestadores:
+      "Prestadores del Servicio de Restaurantes [Alimentación] (Con Contrato)",
     aplicaA: "Esta demanda de servicios de restaurantes se dirige a",
     clausulaI: {
       intro:
@@ -105,14 +103,62 @@ const SERVICIOS_DEMANDA = {
   },
 };
 
-/* -------------------------------------------------------------------------- */
-/*  Utilidades                                                                */
-/* -------------------------------------------------------------------------- */
+const resolverConfigServicio = (opcion) => {
+  if (!opcion || typeof opcion !== "string") return null;
+  if (SERVICIOS_DEMANDA[opcion]) return SERVICIOS_DEMANDA[opcion];
+  const normalizada = opcion
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  if (normalizada.includes("hosped")) return SERVICIOS_DEMANDA.Hospedaje;
+  if (normalizada.includes("transp")) return SERVICIOS_DEMANDA.Transporte;
+  if (normalizada.includes("restaur") || normalizada.includes("aliment")) {
+    return SERVICIOS_DEMANDA["Restaurante (Alimentacion)"];
+  }
+  return null;
+};
+
 const fechaLocalHoy = () => {
   const d = new Date();
   const mes = String(d.getMonth() + 1).padStart(2, "0");
   const dia = String(d.getDate()).padStart(2, "0");
   return `${d.getFullYear()}-${mes}-${dia}`;
+};
+
+const extraerLista = (payload) => {
+  if (!payload) return [];
+  if (Array.isArray(payload)) {
+    return Array.isArray(payload[0]) ? payload[0] : payload;
+  }
+  for (const clave of [
+    "data",
+    "rows",
+    "resultados",
+    "empresas",
+    "representantes",
+  ]) {
+    if (Array.isArray(payload[clave])) return payload[clave];
+  }
+  return [];
+};
+
+const obtenerNombreRepresentante = (r) =>
+  r?.nombre ?? r?.nombre_completo ?? r?.representante_legal ?? "";
+
+const resolverUrlFirma = (valor) => {
+  if (!valor || typeof valor !== "string") return "";
+  const limpio = valor.trim();
+  if (!limpio) return "";
+  if (
+    limpio.startsWith("/") ||
+    limpio.startsWith("http://") ||
+    limpio.startsWith("https://")
+  ) {
+    return limpio;
+  }
+  const nombreArchivo = limpio.split("/").pop();
+  return `/Firmas_de_Representantes_Subidos/${encodeURIComponent(nombreArchivo)}`;
 };
 
 const ui = {
@@ -327,14 +373,8 @@ const ui = {
   },
 };
 
-/* -------------------------------------------------------------------------- */
-/*  Subcomponentes                                                            */
-/* -------------------------------------------------------------------------- */
-const Clausula = ({ titulo, children, style }) => (
-  <section
-    className={stylesContrato.sectionParteUno}
-    style={{ ...ui.card, ...style }}
-  >
+const Clausula = ({ titulo, children }) => (
+  <section className={stylesContrato.sectionParteUno} style={ui.card}>
     <h2 className={stylesContrato.tituloHeader} style={ui.cardTitle}>
       {titulo}
     </h2>
@@ -349,9 +389,6 @@ const ErrorCampo = ({ error }) =>
     </p>
   ) : null;
 
-/* -------------------------------------------------------------------------- */
-/*  Componente principal                                                      */
-/* -------------------------------------------------------------------------- */
 const DemandaServicio = ({
   actualizarVisibilidadContenedor,
   contratoSeguroDom,
@@ -366,17 +403,26 @@ const DemandaServicio = ({
     handleSubmit,
     watch,
     getValues,
+    setValue,
     reset,
     formState: { errors },
   } = useForm({
-    defaultValues: { tipo_empresa: "", firma_representante_legal: "" },
+    defaultValues: {
+      tipo_empresa: "",
+      firma_representante_legal: "",
+      id_metodo_pago: "Transferencia",
+    },
   });
 
-  const config = SERVICIOS_DEMANDA[opcionServicio];
+  const config = useMemo(
+    () => resolverConfigServicio(opcionServicio),
+    [opcionServicio],
+  );
   const fechaActual = useMemo(fechaLocalHoy, []);
 
-  const [servicios, setServicios] = useState([]);
+  const [empresasContratadas, setEmpresasContratadas] = useState([]);
   const [representantes, setRepresentantes] = useState([]);
+  const [cargandoEmpresas, setCargandoEmpresas] = useState(false);
   const [firmaArchivo, setFirmaArchivo] = useState(null);
   const [firmaPreview, setFirmaPreview] = useState(null);
   const [errorFirma, setErrorFirma] = useState("");
@@ -387,51 +433,74 @@ const DemandaServicio = ({
   const representanteSeleccionado = watch("firma_representante_legal");
   const fechaInicio = watch("fecha_inicio");
 
-  const empresaEncontrada = servicios.find(
-    (s) => s.razon_social === empresaSeleccionada,
+  const serviciosDisponibles = useMemo(() => {
+    const vistos = new Set();
+    return empresasContratadas.filter((s) => {
+      const razon =
+        typeof s?.razon_social === "string" ? s.razon_social.trim() : "";
+      if (!s?.id_empresa || !razon) return false;
+      const clave = razon.toLowerCase();
+      if (vistos.has(clave)) return false;
+      vistos.add(clave);
+      return true;
+    });
+  }, [empresasContratadas]);
+
+  const empresaEncontrada = useMemo(
+    () =>
+      serviciosDisponibles.find(
+        (s) => s.razon_social.trim() === (empresaSeleccionada ?? "").trim(),
+      ) ?? null,
+    [serviciosDisponibles, empresaSeleccionada],
   );
 
   const representanteActual = representantes.find(
-    (r) => r.nombre === representanteSeleccionado,
+    (r) => obtenerNombreRepresentante(r) === representanteSeleccionado,
   );
 
   useEffect(() => {
     let cancelado = false;
 
-    reset({ tipo_empresa: "", firma_representante_legal: "" });
-    setServicios([]);
+    reset({
+      tipo_empresa: "",
+      firma_representante_legal: "",
+      id_metodo_pago: "Transferencia",
+    });
+    setEmpresasContratadas([]);
     setRepresentantes([]);
     setFirmaArchivo(null);
+    setFirmaPreview(null);
     setErrorFirma("");
     setErrorEnvio("");
 
-    if (!config) return;
+    if (!config?.idTipo) return;
 
-    const cargar = async () => {
-      const [resEmpresas, resRepresentantes] = await Promise.allSettled([
-        axios.get(`/API/ctss_tipos_servicios/${config.idTipo}`),
-        axios.get(`/API/ctss_representantes_legales/${config.idTipo}`),
-      ]);
-
-      if (cancelado) return;
-
-      if (resEmpresas.status === "fulfilled") {
-        setServicios(resEmpresas.value.data ?? []);
-      } else {
-        console.error("Error al cargar los prestadores:", resEmpresas.reason);
-      }
-
-      if (resRepresentantes.status === "fulfilled") {
-        setRepresentantes(resRepresentantes.value.data ?? []);
+    const cargarEmpresasContratadas = async () => {
+      setCargandoEmpresas(true);
+      try {
+        const { data } = await axios.get(
+          `/API/ctss_contratos/empresas_contratadas/${config.idTipo}`,
+        );
+        if (!cancelado) {
+          setEmpresasContratadas(extraerLista(data));
+        }
+      } catch (error) {
+        if (!cancelado) {
+          console.error("Error al cargar empresas contratadas:", error);
+          setEmpresasContratadas([]);
+        }
+      } finally {
+        if (!cancelado) {
+          setCargandoEmpresas(false);
+        }
       }
     };
 
-    cargar();
+    cargarEmpresasContratadas();
     return () => {
       cancelado = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [opcionServicio]);
+  }, [config, reset]);
 
   useEffect(() => {
     if (!firmaArchivo) {
@@ -450,9 +519,10 @@ const DemandaServicio = ({
       const { data } = await axios.get(
         `/API/ctss_representantes_legales/${encodeURIComponent(razonSocial)}`,
       );
-      setRepresentantes(data ?? []);
+      setRepresentantes(extraerLista(data));
     } catch (error) {
-      console.error("Error al cargar los representantes:", error);
+      console.error("Error al cargar representantes legales:", error);
+      setRepresentantes([]);
     }
   };
 
@@ -478,40 +548,33 @@ const DemandaServicio = ({
       setErrorFirma("");
       setFirmaArchivo(archivoEnMemoria);
     } catch (error) {
-      console.error("Error al leer el archivo en memoria:", error);
-      setErrorFirma(
-        "No se pudo leer el archivo seleccionado. Inténtelo de nuevo.",
-      );
+      console.error("Error al leer el archivo de firma:", error);
+      setErrorFirma("No se pudo leer el archivo seleccionado.");
     }
   };
 
   const cerrarFormulario = () => {
     setFirmaArchivo(null);
-    if (typeof actualizarVisibilidadContenedor === "function") {
-      if (contratoServicioDom) {
-        actualizarVisibilidadContenedor(contratoServicioDom, false);
-      }
-      if (contratoSeguroDom) {
-        actualizarVisibilidadContenedor(contratoSeguroDom, false);
-      }
+    setFirmaPreview(null);
+    if (contratoServicioDom) {
+      actualizarVisibilidadContenedor?.(contratoServicioDom, false);
+    }
+    if (contratoSeguroDom) {
+      actualizarVisibilidadContenedor?.(contratoSeguroDom, false);
     }
     reset();
-    if (typeof redireccionarNuevoContrato === "function") {
-      redireccionarNuevoContrato();
-    }
+    redireccionarNuevoContrato?.();
   };
 
   const cancelar = () => {
-    if (typeof setOpcionServicio === "function") {
-      setOpcionServicio("Tipo de Servicio");
-    }
+    setOpcionServicio?.("Tipo de Servicio");
     cerrarFormulario();
   };
 
   const onSubmit = async (datos) => {
     if (!empresaEncontrada) {
       setErrorEnvio(
-        "Solo puede demandar a una empresa registrada que cuente con contrato.",
+        "Solo puede demandar a una empresa que cuente con contrato registrado.",
       );
       return;
     }
@@ -536,35 +599,38 @@ const DemandaServicio = ({
         formularioImagen,
       );
 
+      const nombreArchivoEncriptado =
+        dataImagen?.filename ??
+        (dataImagen?.url ? dataImagen.url.split("/").pop() : null) ??
+        firmaArchivo.name;
+
       const fechaIncidenteFinal =
         datos.fecha_incidente || datos.fecha_inicio || fechaLocalHoy();
 
       await axios.post("/API/ctss_demandas", {
         ...datos,
         id_empresa: empresaEncontrada.id_empresa,
+        id_tipo_contrato: config.idTipo,
+        tipo_empresa: empresaEncontrada.razon_social.trim(),
         fecha_incidente: fechaIncidenteFinal,
         fecha_emision: datos.fecha_emision || fechaLocalHoy(),
         descripcion_incidente:
           datos.descripcion_incidente ||
-          `Demanda por ${opcionServicio} contra ${empresaSeleccionada}`,
-        firma_paquete_turistico: dataImagen?.url ?? `/${firmaArchivo.name}`,
+          `Demanda por ${opcionServicio} contra ${empresaEncontrada.razon_social.trim()}`,
+        firma_paquete_turistico: nombreArchivoEncriptado,
         tipo_contrato: opcionServicio,
       });
 
-      if (typeof setOpcionServicio === "function") {
-        setOpcionServicio("Tipo de Servicio");
-      }
+      setOpcionServicio?.("Tipo de Servicio");
       cerrarFormulario();
-      if (typeof loadingData === "function") {
-        loadingData(true);
-      }
+      loadingData?.(true);
     } catch (error) {
       console.error("Error al registrar demanda:", error);
       setErrorEnvio(
         error?.response?.data?.error ||
           error?.response?.data?.message ||
           error?.message ||
-          "No se pudo registrar la demanda. Revise los datos e inténtelo de nuevo.",
+          "No se pudo registrar la demanda.",
       );
     } finally {
       setEnviando(false);
@@ -574,7 +640,12 @@ const DemandaServicio = ({
   if (!config) return null;
 
   const { clausulaI, clausulaII } = config;
-  const nombreEmpresa = empresaSeleccionada || SIN_SERVICIO;
+  const nombreEmpresa = empresaEncontrada
+    ? empresaEncontrada.razon_social.trim()
+    : SIN_SERVICIO;
+  const firmaRepresentanteUrl = resolverUrlFirma(
+    representanteActual?.firma_representante_legal,
+  );
 
   return (
     <section
@@ -593,8 +664,8 @@ const DemandaServicio = ({
             {config.titulo}
           </h1>
           <p className={stylesContrato.p} style={ui.subtitle}>
-            Seleccione el prestador y el representante legal para desplegar las
-            cláusulas de la demanda.
+            Solo se listan empresas que ya tienen contrato registrado en este
+            servicio.
           </p>
         </header>
 
@@ -604,32 +675,45 @@ const DemandaServicio = ({
             <select
               className={stylesContrato.opciones}
               style={ui.input}
+              disabled={cargandoEmpresas || serviciosDisponibles.length === 0}
               {...register("tipo_empresa", {
-                required: "Seleccione el prestador del servicio",
+                required: "Seleccione un prestador contratado",
+                validate: (valor) =>
+                  serviciosDisponibles.some(
+                    (s) => s.razon_social.trim() === (valor ?? "").trim(),
+                  ) || "Solo puede demandar a una empresa con contrato.",
                 onChange: (e) => {
-                  reset({ ...getValues(), firma_representante_legal: "" });
-                  cargarRepresentantes(e.target.value);
+                  const seleccion = e.target.value;
+                  setValue("firma_representante_legal", "");
+                  const existe = serviciosDisponibles.some(
+                    (s) => s.razon_social.trim() === seleccion.trim(),
+                  );
+                  if (existe) {
+                    cargarRepresentantes(seleccion);
+                  } else {
+                    setRepresentantes([]);
+                  }
                 },
               })}
             >
-              <option value="">Seleccione</option>
-              {servicios.map((s, i) => (
-                <option key={s.id_empresa ?? i} value={s.razon_social}>
-                  {s.razon_social}
-                </option>
-              ))}
+              <option value="">
+                {cargandoEmpresas
+                  ? "Cargando empresas contratadas..."
+                  : serviciosDisponibles.length > 0
+                    ? "Seleccione una empresa contratada"
+                    : "No hay empresas contratadas"}
+              </option>
+              {serviciosDisponibles.map((s) => {
+                const razon = s.razon_social.trim();
+                return (
+                  <option key={s.id_empresa} value={razon}>
+                    {razon}
+                  </option>
+                );
+              })}
             </select>
           </p>
           <ErrorCampo error={errors.tipo_empresa} />
-
-          {empresaSeleccionada && !empresaEncontrada && (
-            <ErrorCampo
-              error={{
-                message:
-                  "La empresa seleccionada no está registrada en el sistema.",
-              }}
-            />
-          )}
 
           <p className={stylesContrato.p} style={ui.row}>
             <span>Tipo de Servicio:</span>
@@ -641,16 +725,29 @@ const DemandaServicio = ({
             <select
               className={stylesContrato.opciones}
               style={ui.input}
+              disabled={!empresaEncontrada || representantes.length === 0}
               {...register("firma_representante_legal", {
                 required: "Seleccione el representante legal",
               })}
             >
-              <option value="">Seleccione</option>
-              {representantes.map((r, i) => (
-                <option key={r.id_representante_legal ?? i} value={r.nombre}>
-                  {r.nombre}
-                </option>
-              ))}
+              <option value="">
+                {!empresaEncontrada
+                  ? "Primero seleccione una empresa contratada"
+                  : representantes.length > 0
+                    ? "Seleccione"
+                    : "Sin representantes registrados"}
+              </option>
+              {representantes.map((r, i) => {
+                const nombre = obtenerNombreRepresentante(r);
+                return (
+                  <option
+                    key={r.id_representante_legal ?? r.id ?? i}
+                    value={nombre}
+                  >
+                    {nombre || `Representante #${i + 1}`}
+                  </option>
+                );
+              })}
             </select>
           </p>
           <ErrorCampo error={errors.firma_representante_legal} />
@@ -661,7 +758,7 @@ const DemandaServicio = ({
           </p>
         </Clausula>
 
-        {representanteSeleccionado && (
+        {empresaEncontrada && (
           <>
             <Clausula titulo="Cláusula I: Hechos y Motivos de la Demanda">
               <p className={stylesContrato.p} style={{ margin: 0 }}>
@@ -674,9 +771,7 @@ const DemandaServicio = ({
               </ul>
               <p className={stylesContrato.p} style={ui.row}>
                 <span>{config.aplicaA}</span>
-                <span
-                  style={empresaSeleccionada ? ui.activeTag : ui.pendingTag}
-                >
+                <span style={empresaEncontrada ? ui.activeTag : ui.pendingTag}>
                   {nombreEmpresa}
                 </span>
               </p>
@@ -844,11 +939,11 @@ const DemandaServicio = ({
                   style={ui.sigCard}
                 >
                   <section style={ui.sigBox}>
-                    {representanteActual?.firma_representante_legal ? (
+                    {firmaRepresentanteUrl ? (
                       <Image
-                        src={representanteActual.firma_representante_legal}
-                        alt={`Firma de ${representanteActual.nombre}`}
-                        title={representanteActual.nombre}
+                        src={firmaRepresentanteUrl}
+                        alt={`Firma de ${obtenerNombreRepresentante(representanteActual)}`}
+                        title={obtenerNombreRepresentante(representanteActual)}
                         width={220}
                         height={120}
                         unoptimized

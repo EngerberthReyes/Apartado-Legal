@@ -36,8 +36,6 @@ const ui = {
     width: "42px",
     height: "42px",
     borderRadius: "999px",
-    border: "1px solid #334155",
-    backgroundColor: "#111827ee",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
@@ -193,7 +191,7 @@ const VisualizarContrato = ({
       {listaSeleccionados.map((datosGet, index) => (
         <section
           key={datosGet?.id_contrato ?? `vis-${index}`}
-          className={`animate__animated ${styleContenedorFixed.sectionFixed} animate__fadeInUp`}
+          className={`animate__animated ${styleContenedorFixed.sectionFixed}`}
           style={ui.backdrop}
         >
           <section
