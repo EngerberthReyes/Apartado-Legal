@@ -561,15 +561,11 @@ const ListadoContratos = ({
       setSinBaseDatosLocal(false);
       setOcultadoPorUsuario(false);
 
-      // Quitar de inmediato en la UI local
       setContratosLocales((prev) =>
         (prev ?? []).filter((c) => Number(c.id_contrato) !== Number(id)),
       );
 
-      // Pedir recarga al padre si existe
       loadingData?.();
-
-      // Emitir el evento que escuche el servidor/cliente
       socket.emit("cambio-en-contratos");
       socket.emit("actualizar-contratos");
     } catch (error) {
@@ -808,6 +804,7 @@ const ListadoContratos = ({
               <BuscadorContratos
                 textFiltrado={textFiltrado}
                 setTextosFiltrados={setTextosFiltrados}
+                modo={listadoDeServicios ? "servicios" : "general"}
               />
             )}
           </section>

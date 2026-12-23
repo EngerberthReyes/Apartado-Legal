@@ -4,6 +4,16 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import useSWR from "swr";
 import stylesBusqueda from "./style-busqueda.module.css";
 
+const MAX_TIPO_CONTRATO_SERVICIO = 3;
+
+const estiloAlineadoIzquierdaCentradoV = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "flex-start",
+  textAlign: "left",
+  width: "100%",
+};
+
 const fetcher = async (url) => {
   const response = await fetch(url);
   if (!response.ok) {
@@ -20,31 +30,45 @@ const normalizarTexto = (texto) =>
     .toLowerCase()
     .trim();
 
-const BuscadorContratosSeguros = ({ textosFiltrados }) => {
-  const [valor, setValor] = useState("");
+const BuscadorContratosSeguros = ({
+  textFiltrado,
+  textosFiltrados,
+  setTextosFiltrados,
+}) => {
+  const callbackFiltro = setTextosFiltrados ?? textosFiltrados;
+  const valorExterno = typeof textFiltrado === "string" ? textFiltrado : "";
+
+  const [valor, setValor] = useState(valorExterno);
   const [mostrarContenido, setMostrarContenido] = useState(false);
 
   const inputRef = useRef(null);
   const rootRef = useRef(null);
 
+  useEffect(() => {
+    if (typeof textFiltrado === "string" && textFiltrado !== valor) {
+      setValor(textFiltrado);
+    }
+  }, [textFiltrado, valor]);
+
   const { data, error, isLoading } = useSWR("/API/ctss_contratos", fetcher, {
     refreshInterval: 5000,
+    revalidateOnFocus: false,
     keepPreviousData: true,
   });
 
   const notificarFiltro = useCallback(
     (nuevoTexto) => {
-      if (typeof textosFiltrados === "function") {
-        textosFiltrados(nuevoTexto);
+      if (typeof callbackFiltro === "function") {
+        callbackFiltro(nuevoTexto);
       }
     },
-    [textosFiltrados],
+    [callbackFiltro],
   );
 
   const manejadorInput = (event) => {
     const nuevoValor = event.target.value;
     setValor(nuevoValor);
-    setMostrarContenido(true);
+    setMostrarContenido(nuevoValor.trim().length > 0);
     notificarFiltro(nuevoValor);
   };
 
@@ -65,9 +89,58 @@ const BuscadorContratosSeguros = ({ textosFiltrados }) => {
     [notificarFiltro],
   );
 
-  const letraPresionada = (event) => {
+  const elementosFiltrados = useMemo(() => {
+    const listaContratos = Array.isArray(data)
+      ? data
+      : Array.isArray(data?.data)
+        ? data.data
+        : [];
+
+    const termino = normalizarTexto(valor);
+    if (!termino) return [];
+
+    const vistos = new Set();
+
+    return listaContratos.filter((item) => {
+      const idTipo = Number(item?.id_tipo_contrato);
+      if (Number.isNaN(idTipo) || idTipo <= MAX_TIPO_CONTRATO_SERVICIO) {
+        return false;
+      }
+
+      const razonSocialNorm = normalizarTexto(item?.razon_social);
+      const categoriaNorm = normalizarTexto(item?.categoria_empresa);
+      const tipoContratoNorm = normalizarTexto(item?.tipo_contrato);
+
+      const coincide =
+        razonSocialNorm.includes(termino) ||
+        categoriaNorm.includes(termino) ||
+        tipoContratoNorm.includes(termino);
+
+      if (!coincide) return false;
+
+      const claveDeduplicacion = `${razonSocialNorm}|${categoriaNorm}|${tipoContratoNorm}`;
+      if (vistos.has(claveDeduplicacion)) return false;
+      vistos.add(claveDeduplicacion);
+      return true;
+    });
+  }, [data, valor]);
+
+  const teclaPresionada = (event) => {
     if (event.key === "Escape") {
       setMostrarContenido(false);
+    } else if (
+      event.key === "Enter" &&
+      mostrarContenido &&
+      elementosFiltrados.length > 0
+    ) {
+      event.preventDefault();
+      const primera = elementosFiltrados[0];
+      seleccionarSugerencia(
+        primera?.razon_social ||
+          primera?.categoria_empresa ||
+          primera?.tipo_contrato ||
+          "",
+      );
     }
   };
 
@@ -84,41 +157,32 @@ const BuscadorContratosSeguros = ({ textosFiltrados }) => {
     };
   }, []);
 
-  const elementosFiltrados = useMemo(() => {
-    const listaContratos = Array.isArray(data)
-      ? data
-      : Array.isArray(data?.data)
-        ? data.data
-        : [];
-
-    const termino = normalizarTexto(valor);
-
-    return listaContratos.filter((item) => {
-      const idTipo = Number(item?.id_tipo_contrato);
-      if (idTipo <= 3 || Number.isNaN(idTipo)) return false;
-      if (!termino) return true;
-
-      return (
-        normalizarTexto(item?.razon_social).includes(termino) ||
-        normalizarTexto(item?.categoria_empresa).includes(termino) ||
-        normalizarTexto(item?.tipo_contrato).includes(termino)
-      );
-    });
-  }, [data, valor]);
-
   return (
     <section
       ref={rootRef}
       className={`contenedor-principal ${stylesBusqueda.contenedorPrincipal}`}
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "flex-start",
+        justifyContent: "center",
+      }}
     >
       <label
         htmlFor="input-buscador-contratos-seguros"
         className={stylesBusqueda.etiqueta}
+        style={estiloAlineadoIzquierdaCentradoV}
       >
         Buscador de Contratos en Seguros
       </label>
 
-      <section className={stylesBusqueda.campoWrapper}>
+      <section
+        className={stylesBusqueda.campoWrapper}
+        style={{
+          ...estiloAlineadoIzquierdaCentradoV,
+          position: "relative",
+        }}
+      >
         <input
           id="input-buscador-contratos-seguros"
           ref={inputRef}
@@ -129,8 +193,16 @@ const BuscadorContratosSeguros = ({ textosFiltrados }) => {
           placeholder="Ej.: Razón social o tipo de seguro"
           value={valor}
           onChange={manejadorInput}
-          onKeyDown={letraPresionada}
-          onFocus={() => setMostrarContenido(true)}
+          onKeyDown={teclaPresionada}
+          onFocus={() => {
+            if (valor.trim().length > 0) {
+              setMostrarContenido(true);
+            }
+          }}
+          style={{
+            textAlign: "left",
+            width: "100%",
+          }}
           autoComplete="off"
         />
 
@@ -150,35 +222,67 @@ const BuscadorContratosSeguros = ({ textosFiltrados }) => {
             className={`${stylesBusqueda.container} ${stylesBusqueda.containerAbierto}`}
             role="listbox"
             aria-label="Resultados de búsqueda de seguros"
+            style={{
+              left: 0,
+              right: "auto",
+              textAlign: "left",
+            }}
           >
             {isLoading && !data ? (
-              <p className={stylesBusqueda.estadoMensaje}>
+              <p
+                className={stylesBusqueda.estadoMensaje}
+                style={estiloAlineadoIzquierdaCentradoV}
+              >
                 Cargando contratos de seguros...
               </p>
             ) : error ? (
-              <p className={stylesBusqueda.estadoMensaje}>
+              <p
+                className={stylesBusqueda.estadoMensaje}
+                style={estiloAlineadoIzquierdaCentradoV}
+              >
                 Error al cargar las predicciones de los registros.
               </p>
             ) : elementosFiltrados.length === 0 ? (
-              <p className={stylesBusqueda.estadoMensaje}>Sin resultados.</p>
+              <p
+                className={stylesBusqueda.estadoMensaje}
+                style={estiloAlineadoIzquierdaCentradoV}
+              >
+                Sin resultados.
+              </p>
             ) : (
               elementosFiltrados.map((item, index) => {
-                const razonSocial = item?.razon_social ?? "Sin razón social";
+                const razonSocial =
+                  item?.razon_social?.trim() || "Sin razón social";
                 const categoria =
-                  item?.categoria_empresa ??
-                  item?.tipo_contrato ??
+                  item?.categoria_empresa?.trim() ||
+                  item?.tipo_contrato?.trim() ||
                   "Sin categoría";
+                const textoEmpresa = item?.razon_social?.trim() || "";
+                const textoCategoria =
+                  item?.categoria_empresa?.trim() ||
+                  item?.tipo_contrato?.trim() ||
+                  "";
                 const claveUnica = `${item?.id_contrato ?? "seguro"}-${index}`;
 
                 return (
                   <section
                     key={claveUnica}
                     className={stylesBusqueda.grupoResultado}
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "flex-start",
+                      justifyContent: "center",
+                      width: "100%",
+                    }}
                   >
                     <button
                       type="button"
                       className={`${stylesBusqueda.elemento} ${stylesBusqueda.elementoEncontrado}`}
-                      onClick={() => seleccionarSugerencia(razonSocial)}
+                      style={estiloAlineadoIzquierdaCentradoV}
+                      onClick={() =>
+                        seleccionarSugerencia(textoEmpresa || textoCategoria)
+                      }
                     >
                       {razonSocial}
                     </button>
@@ -186,7 +290,13 @@ const BuscadorContratosSeguros = ({ textosFiltrados }) => {
                     <button
                       type="button"
                       className={stylesBusqueda.subElemento}
-                      onClick={() => seleccionarSugerencia(categoria)}
+                      style={{
+                        ...estiloAlineadoIzquierdaCentradoV,
+                        gap: "0.35rem",
+                      }}
+                      onClick={() =>
+                        seleccionarSugerencia(textoCategoria || textoEmpresa)
+                      }
                     >
                       <span className={stylesBusqueda.etiquetaServicio}>
                         Tipo de Seguro:

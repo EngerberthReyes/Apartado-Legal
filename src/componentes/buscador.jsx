@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import useSWR from "swr";
 import stylesBusqueda from "./style-busqueda.module.css";
 import Loading from "./loading.jsx";
@@ -13,6 +13,13 @@ const fetcher = async (url) => {
   return response.json();
 };
 
+const obtenerTextoBusqueda = (item) => {
+  if (!item || typeof item !== "object") return "";
+  return (
+    item.servicio_demandado ?? item.razon_social ?? item.nombre_empresa ?? ""
+  );
+};
+
 const Buscador = ({ textosFiltrados }) => {
   const [valor, setValor] = useState("");
   const [mostrarContenido, setMostrarContenido] = useState(false);
@@ -22,6 +29,8 @@ const Buscador = ({ textosFiltrados }) => {
 
   const { data, error, isLoading } = useSWR("/API/demandas", fetcher, {
     refreshInterval: 5000,
+    revalidateOnFocus: false,
+    keepPreviousData: true,
   });
 
   const notificarFiltro = useCallback(
@@ -41,13 +50,23 @@ const Buscador = ({ textosFiltrados }) => {
   };
 
   const seleccionarElemento = (textoElemento) => {
-    setValor(textoElemento);
+    const limpio = String(textoElemento ?? "");
+    setValor(limpio);
     setMostrarContenido(false);
-    notificarFiltro(textoElemento);
+    notificarFiltro(limpio);
+  };
+
+  const limpiarBusqueda = () => {
+    setValor("");
+    setMostrarContenido(false);
+    notificarFiltro("");
+    inputRef.current?.focus();
   };
 
   const teclaPresionada = (event) => {
-    if (event.key === "Enter" || event.key === "Escape") {
+    if (event.key === "Enter") {
+      setMostrarContenido(false);
+    } else if (event.key === "Escape") {
       setMostrarContenido(false);
     }
   };
@@ -65,6 +84,25 @@ const Buscador = ({ textosFiltrados }) => {
     };
   }, []);
 
+  const elementosFiltrados = useMemo(() => {
+    const listaDemandas = Array.isArray(data)
+      ? data
+      : Array.isArray(data?.data)
+        ? data.data
+        : [];
+
+    const termino = valor.trim().toLowerCase();
+    if (!termino) return [];
+
+    return listaDemandas.filter((item) => {
+      const servicio = String(item?.servicio_demandado ?? "").toLowerCase();
+      const empresa = String(
+        item?.razon_social ?? item?.nombre_empresa ?? "",
+      ).toLowerCase();
+      return servicio.includes(termino) || empresa.includes(termino);
+    });
+  }, [data, valor]);
+
   if (error) {
     return (
       <section className={stylesBusqueda.contenedorPrincipal}>
@@ -75,21 +113,9 @@ const Buscador = ({ textosFiltrados }) => {
     );
   }
 
-  if (isLoading || !data) {
+  if (isLoading && !data) {
     return <Loading />;
   }
-
-  const listaDemandas = Array.isArray(data)
-    ? data
-    : Array.isArray(data?.data)
-      ? data.data
-      : [];
-
-  const elementosFiltrados = listaDemandas.filter((item) =>
-    (item?.servicio_demandado ?? "")
-      .toLowerCase()
-      .includes(valor.trim().toLowerCase()),
-  );
 
   return (
     <section
@@ -109,7 +135,7 @@ const Buscador = ({ textosFiltrados }) => {
           ref={inputRef}
           type="text"
           className={`buscador ${stylesBusqueda.buscador}`}
-          placeholder="Nombre de la Empresa Demandada"
+          placeholder="Buscar por servicio o empresa demandada"
           value={valor}
           onChange={manejadorInput}
           onKeyDown={teclaPresionada}
@@ -119,6 +145,26 @@ const Buscador = ({ textosFiltrados }) => {
             }
           }}
         />
+        {valor.length > 0 && (
+          <button
+            type="button"
+            onClick={limpiarBusqueda}
+            aria-label="Limpiar búsqueda"
+            style={{
+              position: "absolute",
+              right: "0.6rem",
+              background: "transparent",
+              border: "none",
+              color: "#94a3b8",
+              cursor: "pointer",
+              fontSize: "0.9rem",
+              lineHeight: 1,
+              padding: "0.2rem",
+            }}
+          >
+            ✕
+          </button>
+        )}
       </section>
 
       {mostrarContenido && (
@@ -129,16 +175,36 @@ const Buscador = ({ textosFiltrados }) => {
           {elementosFiltrados.length === 0 ? (
             <p className={stylesBusqueda.elemento}>Sin resultados</p>
           ) : (
-            elementosFiltrados.map((item, index) => (
-              <p
-                key={item.id ?? `${item.servicio_demandado}-${index}`}
-                className={`elemento ${stylesBusqueda.elemento}`}
-                style={{ cursor: "pointer" }}
-                onClick={() => seleccionarElemento(item.servicio_demandado)}
-              >
-                {item.servicio_demandado}
-              </p>
-            ))
+            elementosFiltrados.map((item, index) => {
+              const textoVisible = obtenerTextoBusqueda(item);
+              const subtexto =
+                item?.razon_social &&
+                item?.servicio_demandado &&
+                item.razon_social !== item.servicio_demandado
+                  ? item.razon_social
+                  : "";
+
+              return (
+                <p
+                  key={
+                    item.id ??
+                    item.id_demanda ??
+                    item.id_incidente ??
+                    `${textoVisible}-${index}`
+                  }
+                  className={`elemento ${stylesBusqueda.elemento}`}
+                  style={{ cursor: "pointer" }}
+                  onClick={() => seleccionarElemento(textoVisible)}
+                >
+                  <span>{textoVisible || "Sin especificar"}</span>
+                  {subtexto && (
+                    <small style={{ marginLeft: "0.5rem", opacity: 0.75 }}>
+                      ({subtexto})
+                    </small>
+                  )}
+                </p>
+              );
+            })
           )}
         </section>
       )}
