@@ -18,8 +18,16 @@ Desde la Raíz:
 
 contrataciones_turisticas_servicios_seguros:
 
-mariadb -u root -pCONTRASEÑA -e "DROP DATABASE IF EXISTS contrataciones_turisticas_servicios_seguros; CREATE DATABASE contrataciones_turisticas_servicios_seguros CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; USE contrataciones_turisticas_servicios_seguros; SOURCE contrataciones_turisticas_servicios_seguros.sql;"
+mariadb -u root -pCONTRASEÑA -e "DROP DATABASE IF EXISTS contrataciones_turisticas_servicios_seguros; CREATE DATABASE contrataciones_turisticas_servicios_seguros CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; USE contrataciones_turisticas_servicios_seguros; SOURCE ./contrataciones_turisticas_servicios_seguros.sql;"
 
-Proceda a Ejecutar el Proyecto Usando: "pnpm dev" o "pnpm build y pnpm start".
+Luego:
+
+ALTER USER 'USUARIO'@'localhost' IDENTIFIED VIA mysql_native_password USING PASSWORD('CONTRASEÑA');
+ALTER USER 'USUARIO'@'127.0.0.1' IDENTIFIED VIA mysql_native_password USING PASSWORD('CONTRASEÑA');
+FLUSH PRIVILEGES;
+
+Esto se hace para evitar cualquier fallo.
+
+Luego, Proceda a Ejecutar el Proyecto Usando: "pnpm dev" o "pnpm build y pnpm start".
 
 Engerberth Reyes 2027.
