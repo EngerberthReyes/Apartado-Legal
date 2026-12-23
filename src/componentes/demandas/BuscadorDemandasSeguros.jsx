@@ -4,6 +4,14 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import useSWR from "swr";
 import stylesBusqueda from "./style-busqueda.module.css";
 
+const estiloAlineadoIzquierdaCentradoV = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "flex-start",
+  textAlign: "left",
+  width: "100%",
+};
+
 const fetcher = async (url) => {
   const response = await fetch(url);
   if (!response.ok) {
@@ -42,25 +50,39 @@ const obtenerTipoSeguroDemandado = (item) =>
   item?.categoria_empresa ??
   "";
 
-const BuscadorDemandasSeguros = ({ textosFiltrados }) => {
-  const [valor, setValor] = useState("");
+const BuscadorDemandasSeguros = ({
+  textFiltrado,
+  textosFiltrados,
+  setTextosFiltrados,
+}) => {
+  const callbackFiltro = setTextosFiltrados ?? textosFiltrados;
+  const valorExterno = typeof textFiltrado === "string" ? textFiltrado : "";
+
+  const [valor, setValor] = useState(valorExterno);
   const [mostrarContenido, setMostrarContenido] = useState(false);
 
   const inputRef = useRef(null);
   const rootRef = useRef(null);
 
+  useEffect(() => {
+    if (typeof textFiltrado === "string" && textFiltrado !== valor) {
+      setValor(textFiltrado);
+    }
+  }, [textFiltrado, valor]);
+
   const { data, error, isLoading } = useSWR("/API/ctss_demandas", fetcher, {
     refreshInterval: 5000,
+    revalidateOnFocus: false,
     keepPreviousData: true,
   });
 
   const notificarFiltro = useCallback(
     (nuevoTexto) => {
-      if (typeof textosFiltrados === "function") {
-        textosFiltrados(nuevoTexto);
+      if (typeof callbackFiltro === "function") {
+        callbackFiltro(nuevoTexto);
       }
     },
-    [textosFiltrados],
+    [callbackFiltro],
   );
 
   const manejadorInput = (event) => {
@@ -87,25 +109,6 @@ const BuscadorDemandasSeguros = ({ textosFiltrados }) => {
     [notificarFiltro],
   );
 
-  const teclaPresionada = (event) => {
-    if (event.key === "Escape") {
-      setMostrarContenido(false);
-    }
-  };
-
-  useEffect(() => {
-    const clickFuera = (event) => {
-      if (rootRef.current && !rootRef.current.contains(event.target)) {
-        setMostrarContenido(false);
-      }
-    };
-
-    document.addEventListener("mousedown", clickFuera);
-    return () => {
-      document.removeEventListener("mousedown", clickFuera);
-    };
-  }, []);
-
   const elementosFiltrados = useMemo(() => {
     const listaDemandas = Array.isArray(data)
       ? data
@@ -114,12 +117,13 @@ const BuscadorDemandasSeguros = ({ textosFiltrados }) => {
         : [];
 
     const termino = normalizarTexto(valor);
+    if (!termino) return [];
+
     const vistos = new Set();
 
     return listaDemandas
       .filter((item) => {
         if (!esDemandaSeguro(item)) return false;
-        if (!termino) return true;
 
         return (
           normalizarTexto(obtenerSeguroDemandado(item)).includes(termino) ||
@@ -136,19 +140,63 @@ const BuscadorDemandasSeguros = ({ textosFiltrados }) => {
       });
   }, [data, valor]);
 
+  const teclaPresionada = (event) => {
+    if (event.key === "Escape") {
+      setMostrarContenido(false);
+    } else if (
+      event.key === "Enter" &&
+      mostrarContenido &&
+      elementosFiltrados.length > 0
+    ) {
+      event.preventDefault();
+      const primera = elementosFiltrados[0];
+      seleccionarSugerencia(
+        obtenerSeguroDemandado(primera) ||
+          obtenerTipoSeguroDemandado(primera) ||
+          "",
+      );
+    }
+  };
+
+  useEffect(() => {
+    const clickFuera = (event) => {
+      if (rootRef.current && !rootRef.current.contains(event.target)) {
+        setMostrarContenido(false);
+      }
+    };
+
+    document.addEventListener("mousedown", clickFuera);
+    return () => {
+      document.removeEventListener("mousedown", clickFuera);
+    };
+  }, []);
+
   return (
     <section
       ref={rootRef}
       className={`contenedor-principal ${stylesBusqueda.contenedorPrincipal}`}
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "flex-start",
+        justifyContent: "center",
+      }}
     >
       <label
         htmlFor="input-buscador-demandas-seguros"
         className={stylesBusqueda.etiqueta}
+        style={estiloAlineadoIzquierdaCentradoV}
       >
         Buscador de Demandas en Seguros
       </label>
 
-      <section className={stylesBusqueda.campoWrapper}>
+      <section
+        className={stylesBusqueda.campoWrapper}
+        style={{
+          ...estiloAlineadoIzquierdaCentradoV,
+          position: "relative",
+        }}
+      >
         <input
           id="input-buscador-demandas-seguros"
           ref={inputRef}
@@ -164,6 +212,10 @@ const BuscadorDemandasSeguros = ({ textosFiltrados }) => {
             if (valor.trim().length > 0) {
               setMostrarContenido(true);
             }
+          }}
+          style={{
+            textAlign: "left",
+            width: "100%",
           }}
           autoComplete="off"
         />
@@ -184,24 +236,42 @@ const BuscadorDemandasSeguros = ({ textosFiltrados }) => {
             className={`container ${stylesBusqueda.container} ${stylesBusqueda.containerAbierto}`}
             role="listbox"
             aria-label="Resultados de búsqueda de demandas en seguros"
+            style={{
+              left: 0,
+              right: "auto",
+              textAlign: "left",
+            }}
           >
             {isLoading && !data ? (
-              <p className={stylesBusqueda.estadoMensaje}>
+              <p
+                className={stylesBusqueda.estadoMensaje}
+                style={estiloAlineadoIzquierdaCentradoV}
+              >
                 Cargando demandas de seguros...
               </p>
             ) : error ? (
-              <p className={stylesBusqueda.estadoMensaje}>
+              <p
+                className={stylesBusqueda.estadoMensaje}
+                style={estiloAlineadoIzquierdaCentradoV}
+              >
                 Error al cargar las demandas de seguros.
               </p>
             ) : elementosFiltrados.length === 0 ? (
-              <p className={stylesBusqueda.estadoMensaje}>Sin resultados</p>
+              <p
+                className={stylesBusqueda.estadoMensaje}
+                style={estiloAlineadoIzquierdaCentradoV}
+              >
+                Sin resultados
+              </p>
             ) : (
               elementosFiltrados.map((item, index) => {
                 const seguro =
-                  obtenerSeguroDemandado(item) || "Sin seguro demandado";
+                  obtenerSeguroDemandado(item).trim() || "Sin seguro demandado";
                 const tipoSeguro =
-                  obtenerTipoSeguroDemandado(item) ||
+                  obtenerTipoSeguroDemandado(item).trim() ||
                   "Sin tipo de seguro demandado";
+                const textoSeguro = obtenerSeguroDemandado(item).trim() || "";
+                const textoTipo = obtenerTipoSeguroDemandado(item).trim() || "";
                 const idRegistro =
                   item?.id_demanda ??
                   item?.id_incidente ??
@@ -215,13 +285,23 @@ const BuscadorDemandasSeguros = ({ textosFiltrados }) => {
                   <section
                     key={claveUnica}
                     className={stylesBusqueda.grupoResultado}
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "flex-start",
+                      justifyContent: "center",
+                      width: "100%",
+                    }}
                   >
                     <button
                       type="button"
                       role="option"
-                      aria-selected={valor === seguro}
+                      aria-selected={valor === textoSeguro}
                       className={`${stylesBusqueda.elemento} ${stylesBusqueda.elementoEncontrado}`}
-                      onClick={() => seleccionarSugerencia(seguro)}
+                      style={estiloAlineadoIzquierdaCentradoV}
+                      onClick={() =>
+                        seleccionarSugerencia(textoSeguro || textoTipo)
+                      }
                     >
                       {seguro}
                     </button>
@@ -229,9 +309,15 @@ const BuscadorDemandasSeguros = ({ textosFiltrados }) => {
                     <button
                       type="button"
                       role="option"
-                      aria-selected={valor === tipoSeguro}
+                      aria-selected={valor === textoTipo}
                       className={stylesBusqueda.subElemento}
-                      onClick={() => seleccionarSugerencia(tipoSeguro)}
+                      style={{
+                        ...estiloAlineadoIzquierdaCentradoV,
+                        gap: "0.35rem",
+                      }}
+                      onClick={() =>
+                        seleccionarSugerencia(textoTipo || textoSeguro)
+                      }
                     >
                       <span className={stylesBusqueda.etiquetaServicio}>
                         Tipo de Seguro Demandado:

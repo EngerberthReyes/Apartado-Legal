@@ -695,18 +695,16 @@ const ListadoDemandas = ({
         setSinBaseDatosLocal(false);
         setOcultadoPorUsuario(false);
 
-        if (socket.connected) {
-          socket.emit("contrato-creado", {
-            tipo: "demanda",
-            id_demanda: id,
-          });
-        }
-
         setDemandasLocales((prev) =>
           (prev ?? []).filter(
             (item, idx) => String(obtenerIdRegistro(item, idx)) !== String(id),
           ),
         );
+
+        if (socket.connected) {
+          socket.emit("actualizar-tabla");
+          socket.emit("actualizar-contratos");
+        }
 
         activarEliminar([demandaLocal]);
         activarVisualizar(false);
@@ -972,9 +970,16 @@ const ListadoDemandas = ({
 
           <section style={ui.searchBox}>
             {esSeguros ? (
-              <BuscadorDemandasSeguros textosFiltrados={setTextosFiltrados} />
+              <BuscadorDemandasSeguros
+                textFiltrado={textFiltrado}
+                textosFiltrados={setTextosFiltrados}
+              />
             ) : (
-              <BuscadorDemandasServicios textosFiltrados={setTextosFiltrados} />
+              <BuscadorDemandasServicios
+                textFiltrado={textFiltrado}
+                textosFiltrados={setTextosFiltrados}
+                modo={esServicios ? "servicios" : "general"}
+              />
             )}
           </section>
         </section>
