@@ -18,8 +18,8 @@ Desde la Raíz:
 
 contrataciones_turisticas_servicios_seguros:
 
-mariadb -u root -pCONTRASEÑA -e "DROP DATABASE IF EXISTS contrataciones_turisticas_servicios_seguros; CREATE DATABASE IF NOT EXISTS contrataciones_turisticas_servicios_seguros;"; Get-Content contrataciones_turisticas_servicios_seguros.sql | mariadb -u root -pCONTRASEÑA contrataciones_turisticas_servicios_seguros
+mariadb -u root -pCONTRASEÑA -e "DROP DATABASE IF EXISTS contrataciones_turisticas_servicios_seguros; CREATE DATABASE IF NOT EXISTS contrataciones_turisticas_servicios_seguros;"; Get-Content contrataciones_turisticas_servicios_seguros.sql | mariadb -u root -pCONTRASEÑA contrataciones_turisticas_servicios_seguros;
 
-Proceda a Ejecutar el Proyecto Usando: "pnpm dev o pnpm build y pnpm start"
+Proceda a Ejecutar el Proyecto Usando: "pnpm dev" o "pnpm build y pnpm start".
 
 Engerberth Reyes 2027.
