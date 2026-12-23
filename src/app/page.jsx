@@ -108,7 +108,7 @@ const Contratos = () => {
   }, [loadingData]);
 
   const buttonText = useMemo(
-    () => (seccionExpandida ? "Crear Contratos" : "Ampliar Sección"),
+    () => (seccionExpandida ? "Crear Contrato" : "Ampliar Sección"),
     [seccionExpandida],
   );
 
