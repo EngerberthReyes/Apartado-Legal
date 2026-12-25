@@ -94,7 +94,11 @@ const resolverUrlFirma = (valorFirma) => {
   const limpio = valorFirma.trim();
   if (!limpio) return "";
 
-  if (limpio.startsWith("http://") || limpio.startsWith("https://")) {
+  if (
+    limpio.startsWith("http://") ||
+    limpio.startsWith("https://") ||
+    limpio.startsWith("data:image/")
+  ) {
     return limpio;
   }
 
@@ -103,7 +107,15 @@ const resolverUrlFirma = (valorFirma) => {
   const nombreArchivo = partes[partes.length - 1];
 
   if (!nombreArchivo) return "";
-  return `${CARPETA_FIRMAS}/${encodeURIComponent(nombreArchivo)}`;
+
+  let decodificado = nombreArchivo;
+  try {
+    decodificado = decodeURIComponent(nombreArchivo);
+  } catch {
+    decodificado = nombreArchivo;
+  }
+
+  return `${CARPETA_FIRMAS}/${encodeURIComponent(decodificado)}`;
 };
 
 const resolverTipoContratoId = (contrato) => {
@@ -233,10 +245,16 @@ const ui = {
     margin: 0,
     fontSize: "0.9rem",
     color: "#94a3b8",
+    lineHeight: 1.5,
   },
   currentValue: {
     color: "#e2e8f0",
     fontWeight: 600,
+  },
+  infoGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+    gap: "0.65rem 1rem",
   },
   input: {
     backgroundColor: "#060913",
@@ -245,7 +263,8 @@ const ui = {
     borderRadius: "8px",
     padding: "0.5rem 0.75rem",
     fontSize: "0.95rem",
-    width: "min(100%, 24rem)",
+    width: "100%",
+    boxSizing: "border-box",
     outline: "none",
   },
   gridTwo: {
@@ -256,7 +275,7 @@ const ui = {
   fieldCol: {
     display: "flex",
     flexDirection: "column",
-    gap: "0.5rem",
+    gap: "0.45rem",
   },
   error: {
     margin: 0,
@@ -312,6 +331,10 @@ const ui = {
 const FirmaImagen = ({ valorFirma, alt, title, style }) => {
   const [errorCarga, setErrorCarga] = useState(false);
   const src = resolverUrlFirma(valorFirma);
+
+  useEffect(() => {
+    setErrorCarga(false);
+  }, [src]);
 
   if (!src || errorCarga) {
     return (
@@ -1019,141 +1042,219 @@ const EditarContrato = ({
 
   return (
     <>
-      {listaEditar.map((datosGet, index) => (
-        <section
-          key={datosGet.id_contrato ?? `edit-${index}`}
-          className={`animate__animated ${styleContenedorFixed.sectionFixed}`}
-          style={ui.backdrop}
-        >
+      {listaEditar.map((datosGet, index) => {
+        const tipoResuelto = resolverTipoContratoId(datosGet);
+        const clasificacionTexto = esContratoSeguro(datosGet)
+          ? "Seguro"
+          : "Servicio";
+
+        return (
           <section
-            style={ui.modalShell}
-            className={`${styleContenedorFixed.sectionDisplay} ${styleContenedorFixed.imagenCentro} animate__animated animate__fadeInUp`}
+            key={datosGet.id_contrato ?? `edit-${index}`}
+            className={`animate__animated ${styleContenedorFixed.sectionFixed}`}
+            style={ui.backdrop}
           >
-            <button
-              type="button"
-              onClick={handleClick}
-              style={ui.closeBtn}
-              title="Cerrar Edición [Atajo: Esc o Escape]"
-              aria-label="Cerrar Edición"
-            >
-              <Image
-                src="/IMG/Banner/x.png"
-                width={20}
-                height={20}
-                alt="Cerrar"
-              />
-            </button>
-
             <section
-              className={`${styleContenedorFixed.informContenedor} ${styleContenedorFixed.especialMente}`}
+              style={ui.modalShell}
+              className={`${styleContenedorFixed.sectionDisplay} ${styleContenedorFixed.imagenCentro} animate__animated animate__fadeInUp`}
             >
-              <form
-                onSubmit={handleSubmit(onSubmit)}
-                style={ui.card}
-                className={stylesContrato.sectionParteUno}
+              <button
+                type="button"
+                onClick={handleClick}
+                style={ui.closeBtn}
+                title="Cerrar Edición [Atajo: Esc o Escape]"
+                aria-label="Cerrar Edición"
               >
-                <h2 style={ui.cardTitle}>Editar Contrato</h2>
+                <Image
+                  src="/IMG/Banner/x.png"
+                  width={20}
+                  height={20}
+                  alt="Cerrar"
+                />
+              </button>
 
-                <div style={ui.gridTwo}>
-                  <div style={ui.fieldCol}>
-                    <label htmlFor="cantidad_persona" style={ui.currentLabel}>
-                      Capacidad de personas
-                    </label>
-                    <input
-                      id="cantidad_persona"
-                      type="number"
-                      min="1"
-                      style={ui.input}
-                      {...register("cantidad_persona", {
-                        required: "La capacidad es obligatoria",
-                        min: { value: 1, message: "Debe ser al menos 1" },
-                      })}
-                    />
-                    {errors.cantidad_persona && (
-                      <p style={ui.error}>{errors.cantidad_persona.message}</p>
+              <section
+                className={`${styleContenedorFixed.informContenedor} ${styleContenedorFixed.especialMente}`}
+              >
+                <header style={ui.headerBox}>
+                  <h2 style={ui.title}>Editar Contrato</h2>
+                  <section style={ui.metaRow}>
+                    <span style={ui.metaBadge}>
+                      Razón Social: {datosGet.razon_social || "No especificada"}
+                    </span>
+                    <span style={ui.metaBadge}>
+                      Clasificación: {clasificacionTexto}
+                    </span>
+                    {tipoResuelto !== null && (
+                      <span style={ui.metaBadge}>Tipo ID: {tipoResuelto}</span>
                     )}
+                  </section>
+                </header>
+
+                <section style={ui.card}>
+                  <h3 style={ui.cardTitle}>Información Actual del Contrato</h3>
+                  <div style={ui.infoGrid}>
+                    <p style={ui.currentLabel}>
+                      Prestador:{" "}
+                      <span style={ui.currentValue}>
+                        {datosGet.razon_social || "No especificado"}
+                      </span>
+                    </p>
+                    <p style={ui.currentLabel}>
+                      Representante Legal:{" "}
+                      <span style={ui.currentValue}>
+                        {datosGet.nombre || "No especificado"}
+                      </span>
+                    </p>
+                    <p style={ui.currentLabel}>
+                      Categoría / Tipo:{" "}
+                      <span style={ui.currentValue}>
+                        {datosGet.categoria_empresa ||
+                          datosGet.tipo_contrato ||
+                          "No especificado"}
+                      </span>
+                    </p>
+                    <p style={ui.currentLabel}>
+                      Método de Pago Actual:{" "}
+                      <span style={ui.currentValue}>
+                        {datosGet.tipo_pago ||
+                          (datosGet.id_metodo_pago
+                            ? `Método #${datosGet.id_metodo_pago}`
+                            : "No especificado")}
+                      </span>
+                    </p>
+                    <p style={ui.currentLabel}>
+                      Capacidad Actual:{" "}
+                      <span style={ui.currentValue}>
+                        {datosGet.cantidad_persona ?? "No especificada"}
+                      </span>
+                    </p>
+                    <p style={ui.currentLabel}>
+                      Costo Actual:{" "}
+                      <span style={ui.currentValue}>
+                        ${datosGet.costo ?? "0"}
+                      </span>
+                    </p>
+                    <p style={ui.currentLabel}>
+                      Vigencia Actual:{" "}
+                      <span style={ui.currentValue}>
+                        {formatearFechaCorta(datosGet.fecha_inicio)} al{" "}
+                        {formatearFechaCorta(datosGet.fecha_fin)}
+                      </span>
+                    </p>
+                  </div>
+                </section>
+
+                <form
+                  onSubmit={handleSubmit(onSubmit)}
+                  style={ui.card}
+                  className={stylesContrato.sectionParteUno}
+                >
+                  <h3 style={ui.cardTitle}>Modificar Datos del Contrato</h3>
+
+                  <div style={ui.gridTwo}>
+                    <div style={ui.fieldCol}>
+                      <label htmlFor="cantidad_persona" style={ui.currentLabel}>
+                        Capacidad de personas
+                      </label>
+                      <input
+                        id="cantidad_persona"
+                        type="number"
+                        min="1"
+                        style={ui.input}
+                        {...register("cantidad_persona", {
+                          required: "La capacidad es obligatoria",
+                          min: { value: 1, message: "Debe ser al menos 1" },
+                        })}
+                      />
+                      {errors.cantidad_persona && (
+                        <p style={ui.error}>
+                          {errors.cantidad_persona.message}
+                        </p>
+                      )}
+                    </div>
+
+                    <div style={ui.fieldCol}>
+                      <label htmlFor="costo" style={ui.currentLabel}>
+                        Costo
+                      </label>
+                      <input
+                        id="costo"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        style={ui.input}
+                        {...register("costo", {
+                          required: "El costo es obligatorio",
+                        })}
+                      />
+                      {errors.costo && (
+                        <p style={ui.error}>{errors.costo.message}</p>
+                      )}
+                    </div>
+
+                    <div style={ui.fieldCol}>
+                      <label htmlFor="fecha_inicio" style={ui.currentLabel}>
+                        Fecha de inicio
+                      </label>
+                      <input
+                        id="fecha_inicio"
+                        type="date"
+                        max={fechaFin || undefined}
+                        style={ui.input}
+                        {...register("fecha_inicio", {
+                          required: "La fecha de inicio es obligatoria",
+                        })}
+                      />
+                      {errors.fecha_inicio && (
+                        <p style={ui.error}>{errors.fecha_inicio.message}</p>
+                      )}
+                    </div>
+
+                    <div style={ui.fieldCol}>
+                      <label htmlFor="fecha_fin" style={ui.currentLabel}>
+                        Fecha de fin
+                      </label>
+                      <input
+                        id="fecha_fin"
+                        type="date"
+                        min={fechaInicio || fechaActual || undefined}
+                        style={ui.input}
+                        {...register("fecha_fin", {
+                          required: "La fecha de fin es obligatoria",
+                        })}
+                      />
+                      {errors.fecha_fin && (
+                        <p style={ui.error}>{errors.fecha_fin.message}</p>
+                      )}
+                    </div>
                   </div>
 
-                  <div style={ui.fieldCol}>
-                    <label htmlFor="costo" style={ui.currentLabel}>
-                      Costo
-                    </label>
-                    <input
-                      id="costo"
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      style={ui.input}
-                      {...register("costo", {
-                        required: "El costo es obligatorio",
-                      })}
-                    />
-                    {errors.costo && (
-                      <p style={ui.error}>{errors.costo.message}</p>
-                    )}
+                  {errorGuardar && <p style={ui.errorBanner}>{errorGuardar}</p>}
+
+                  <div style={ui.actions}>
+                    <button
+                      type="button"
+                      style={ui.btnCancel}
+                      onClick={handleClick}
+                      disabled={isSubmitting}
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      style={ui.btnSave}
+                      disabled={isSubmitting}
+                    >
+                      {isSubmitting ? "Guardando..." : "Guardar cambios"}
+                    </button>
                   </div>
-
-                  <div style={ui.fieldCol}>
-                    <label htmlFor="fecha_inicio" style={ui.currentLabel}>
-                      Fecha de inicio
-                    </label>
-                    <input
-                      id="fecha_inicio"
-                      type="date"
-                      max={fechaFin || undefined}
-                      style={ui.input}
-                      {...register("fecha_inicio", {
-                        required: "La fecha de inicio es obligatoria",
-                      })}
-                    />
-                    {errors.fecha_inicio && (
-                      <p style={ui.error}>{errors.fecha_inicio.message}</p>
-                    )}
-                  </div>
-
-                  <div style={ui.fieldCol}>
-                    <label htmlFor="fecha_fin" style={ui.currentLabel}>
-                      Fecha de fin
-                    </label>
-                    <input
-                      id="fecha_fin"
-                      type="date"
-                      min={fechaInicio || fechaActual || undefined}
-                      style={ui.input}
-                      {...register("fecha_fin", {
-                        required: "La fecha de fin es obligatoria",
-                      })}
-                    />
-                    {errors.fecha_fin && (
-                      <p style={ui.error}>{errors.fecha_fin.message}</p>
-                    )}
-                  </div>
-                </div>
-
-                {errorGuardar && <p style={ui.errorBanner}>{errorGuardar}</p>}
-
-                <div style={ui.actions}>
-                  <button
-                    type="button"
-                    style={ui.btnCancel}
-                    onClick={handleClick}
-                    disabled={isSubmitting}
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="submit"
-                    style={ui.btnSave}
-                    disabled={isSubmitting}
-                  >
-                    {isSubmitting ? "Guardando..." : "Guardar cambios"}
-                  </button>
-                </div>
-              </form>
+                </form>
+              </section>
             </section>
           </section>
-        </section>
-      ))}
+        );
+      })}
     </>
   );
 };
