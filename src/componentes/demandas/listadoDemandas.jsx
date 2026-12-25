@@ -586,7 +586,7 @@ const ListadoDemandas = ({
     setWeaActivaEliminar?.(false);
   }, [setWeaActiva, setWeaActivaEditar, setWeaActivaEliminar]);
 
-  const seleccionarVista = useCallback(
+  const aplicarVista = useCallback(
     (objetivo) => {
       seleccionManualRef.current = true;
       salirHover();
@@ -615,6 +615,22 @@ const ListadoDemandas = ({
       setListadoDeServicios,
       onCambiarVista,
     ],
+  );
+
+  const seleccionarVista = useCallback(
+    (objetivo) => {
+      aplicarVista(objetivo ?? null);
+    },
+    [aplicarVista],
+  );
+
+  const irAGeneralEnDobleClick = useCallback(
+    (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      aplicarVista(null);
+    },
+    [aplicarVista],
   );
 
   useEffect(() => {
@@ -1025,6 +1041,7 @@ const ListadoDemandas = ({
                   type="button"
                   style={ui.pillBtn(esServicios)}
                   onClick={() => seleccionarVista("servicios")}
+                  onDoubleClick={irAGeneralEnDobleClick}
                 >
                   Servicios
                 </button>
