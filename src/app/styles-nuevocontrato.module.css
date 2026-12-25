@@ -662,14 +662,6 @@
     border-radius: 16px;
   }
 
-  .contenedorFormulario,
-  .contenedorInputs,
-  .input,
-  .inputTexto {
-    width: 100%;
-    max-width: 100%;
-  }
-
   .botonEnviar {
     width: 100%;
     max-width: 24rem;
