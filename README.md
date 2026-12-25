@@ -6,7 +6,7 @@ Descargue o Clone El Proyecto.
 
 Para Ejecutarlo:
 
-Puede usar Xampp Como Programa de Gestión de Base de Datos.
+Puede usar Xampp o Laragon Como Programa de Gestión de Base de Datos.
 
 Crear una Base de Datos Llamada: contrataciones_turisticas_servicios_seguros y Dentro de Ella, Importar El Siguiente Archivo: contrataciones_turisticas_servicios_seguros.sql
 
