@@ -105,21 +105,27 @@ export const PUT = async (request, context) => {
 export const DELETE = async (request, context) => {
   try {
     const { id } = await context.params;
-    const idContrato = esEnteroPositivo(id);
+    const idParam = esEnteroPositivo(id);
 
-    if (!idContrato) {
-      return NextResponse.json(
-        { error: "ID de contrato no válido." },
-        { status: 400 },
-      );
+    if (!idParam) {
+      return NextResponse.json({ error: "ID no válido." }, { status: 400 });
     }
 
-    const filas = await ejecutarConsulta(
+    let filas = await ejecutarConsulta(
       `SELECT id_incidente
        FROM ctss_incidentes
        WHERE id_contrato = ?`,
-      [idContrato],
+      [idParam],
     );
+
+    if (!Array.isArray(filas) || filas.length === 0) {
+      filas = await ejecutarConsulta(
+        `SELECT id_incidente
+         FROM ctss_incidentes
+         WHERE id_incidente = ?`,
+        [idParam],
+      );
+    }
 
     if (!Array.isArray(filas) || filas.length === 0) {
       return NextResponse.json(

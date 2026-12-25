@@ -48,14 +48,40 @@ const COLUMNAS = [
   { campo: "fecha_emision", titulo: "Fecha de Emisión" },
 ];
 
-const obtenerIdRegistro = (item, fallbackIdx = 0) =>
-  item?.id_demanda ?? item?.id_incidente ?? fallbackIdx;
+const obtenerIdApi = (item) => {
+  if (!item || typeof item !== "object") return null;
+  const raw = item.id_demanda ?? item.id_incidente ?? item.id ?? null;
+  if (raw === null || raw === undefined || String(raw).trim() === "") {
+    return null;
+  }
+  return raw;
+};
+
+const obtenerClaveFila = (item, fallbackIdx = 0) =>
+  obtenerIdApi(item) ?? `fila-${fallbackIdx}`;
 
 const obtenerClasificacionDemanda = (demanda) => {
   if (!demanda || typeof demanda !== "object") return "—";
   const idTipo = Number(demanda?.id_tipo_contrato);
-  if (Number.isFinite(idTipo) && idTipo > 0) {
+  if (Number.isInteger(idTipo) && idTipo > 0) {
     return idTipo <= MAX_TIPO_CONTRATO_SERVICIO ? "Servicio" : "Seguro";
+  }
+  const texto = String(demanda?.tipo_contrato ?? "").toLowerCase();
+  if (
+    ["vida", "seguro", "mortuorio", "funerario"].some((k) => texto.includes(k))
+  ) {
+    return "Seguro";
+  }
+  if (
+    [
+      "hospedaje",
+      "transporte",
+      "restaurante",
+      "alimentacion",
+      "alimentación",
+    ].some((k) => texto.includes(k))
+  ) {
+    return "Servicio";
   }
   return "—";
 };
@@ -63,27 +89,35 @@ const obtenerClasificacionDemanda = (demanda) => {
 const esDemandaServicioValida = (elemento) => {
   const tipo = Number(elemento?.id_tipo_contrato);
   if (
-    Number.isFinite(tipo) &&
+    Number.isInteger(tipo) &&
     tipo >= 1 &&
     tipo <= MAX_TIPO_CONTRATO_SERVICIO
   ) {
     return true;
   }
   const texto = String(elemento?.tipo_contrato ?? "").toLowerCase();
-  return ["hospedaje", "transporte", "restaurante"].some((k) =>
-    texto.includes(k),
-  );
+  return [
+    "hospedaje",
+    "transporte",
+    "restaurante",
+    "alimentacion",
+    "alimentación",
+  ].some((k) => texto.includes(k));
 };
 
 const esDemandaSeguroValida = (elemento) => {
   const tipo = Number(elemento?.id_tipo_contrato);
-  if (Number.isFinite(tipo) && tipo > MAX_TIPO_CONTRATO_SERVICIO) {
+  if (Number.isInteger(tipo) && tipo > MAX_TIPO_CONTRATO_SERVICIO) {
     return true;
   }
   const texto = String(elemento?.tipo_contrato ?? "").toLowerCase();
-  return ["vida", "seguro transporte", "mortuorio"].some((k) =>
-    texto.includes(k),
-  );
+  return [
+    "vida",
+    "seguro transporte",
+    "seguro de transporte",
+    "mortuorio",
+    "funerario",
+  ].some((k) => texto.includes(k));
 };
 
 const formatearFecha = (valor) => {
@@ -434,9 +468,10 @@ const ListadoDemandas = ({
   const [filaHover, setFilaHover] = useState(null);
   const [empresaHover, setEmpresaHover] = useState("");
   const [filtroTipo, setFiltroTipo] = useState(null);
-  const [eliminandoId, setEliminandoId] = useState(null);
+  const [eliminandoClave, setEliminandoClave] = useState(null);
   const [sinBaseDatosLocal, setSinBaseDatosLocal] = useState(false);
   const [ocultadoPorUsuario, setOcultadoPorUsuario] = useState(false);
+  const [errorAccion, setErrorAccion] = useState("");
 
   const [visualizarLocal, setVisualizarLocal] = useState(false);
   const [editarLocal, setEditarLocal] = useState([]);
@@ -599,9 +634,7 @@ const ListadoDemandas = ({
     const coincideTipo = (elemento) => {
       if (esSeguros) return esDemandaSeguroValida(elemento);
       if (esServicios) return esDemandaServicioValida(elemento);
-      return (
-        esDemandaServicioValida(elemento) || esDemandaSeguroValida(elemento)
-      );
+      return true;
     };
 
     return (demandasLocales ?? []).filter((elemento) => {
@@ -659,40 +692,36 @@ const ListadoDemandas = ({
     return () => document.removeEventListener("keyup", manejarTeclado);
   }, [modalAbierto, cerrarModal]);
 
-  const obtenerDemanda = useCallback(
-    async (id) => {
-      const localMatch = (demandasLocales ?? []).find(
-        (item, idx) => String(obtenerIdRegistro(item, idx)) === String(id),
-      );
+  const obtenerDemanda = useCallback(async (demandaReferencia) => {
+    if (!demandaReferencia) return null;
+    const idApi = obtenerIdApi(demandaReferencia);
 
-      if (id === undefined || id === null || id === "") {
-        return localMatch ?? null;
-      }
+    if (idApi === null) {
+      return demandaReferencia;
+    }
 
-      try {
-        const { data } = await axios.get(`/API/ctss_demandas/${id}`);
-        setSinBaseDatosLocal(false);
+    try {
+      const { data } = await axios.get(`/API/ctss_demandas/${idApi}`);
+      setSinBaseDatosLocal(false);
+      setOcultadoPorUsuario(false);
+      const candidato = Array.isArray(data) ? data[0] : data;
+      return candidato
+        ? { ...demandaReferencia, ...candidato }
+        : demandaReferencia;
+    } catch (error) {
+      if (error?.code === "ERR_NETWORK") {
+        setSinBaseDatosLocal(true);
         setOcultadoPorUsuario(false);
-        const candidato = Array.isArray(data) ? data[0] : data;
-        return candidato ?? localMatch ?? null;
-      } catch (error) {
-        if (localMatch) {
-          return localMatch;
-        }
-        if (error?.code === "ERR_NETWORK") {
-          setSinBaseDatosLocal(true);
-          setOcultadoPorUsuario(false);
-        }
-        return null;
       }
-    },
-    [demandasLocales],
-  );
+      return demandaReferencia;
+    }
+  }, []);
 
   const verDemanda = useCallback(
-    async (id) => {
+    async (demandaFila) => {
+      if (!demandaFila) return;
       salirHover();
-      const demanda = await obtenerDemanda(id);
+      const demanda = await obtenerDemanda(demandaFila);
       if (!demanda) return;
       setDemandaSeleccionada(demanda);
       activarVisualizar(true);
@@ -710,24 +739,34 @@ const ListadoDemandas = ({
   );
 
   const eliminarDemanda = useCallback(
-    async (id) => {
-      if (eliminandoId !== null) return;
+    async (demandaFila, claveFila) => {
+      if (!demandaFila || eliminandoClave !== null) return;
 
-      const demandaLocal = (demandasLocales ?? []).find(
-        (item, idx) => String(obtenerIdRegistro(item, idx)) === String(id),
-      ) ?? { id_demanda: id };
-
-      setEliminandoId(id);
+      const idApi = obtenerIdApi(demandaFila);
+      setEliminandoClave(claveFila);
+      setErrorAccion("");
       salirHover();
 
       try {
-        await axios.delete(`/API/ctss_demandas/${id}`);
+        if (
+          idApi === null ||
+          idApi === undefined ||
+          String(idApi).trim() === ""
+        ) {
+          throw new Error(
+            "No se encontró un ID válido para eliminar la demanda.",
+          );
+        }
+
+        await axios.delete(
+          `/API/ctss_demandas/${encodeURIComponent(String(idApi).trim())}`,
+        );
         setSinBaseDatosLocal(false);
         setOcultadoPorUsuario(false);
 
         setDemandasLocales((prev) =>
           (prev ?? []).filter(
-            (item, idx) => String(obtenerIdRegistro(item, idx)) !== String(id),
+            (item, idx) => obtenerClaveFila(item, idx) !== claveFila,
           ),
         );
 
@@ -736,7 +775,7 @@ const ListadoDemandas = ({
           socket.emit("actualizar-contratos");
         }
 
-        activarEliminar([demandaLocal]);
+        activarEliminar([demandaFila]);
         activarVisualizar(false);
         activarEditar([]);
         setDemandaSeleccionada(null);
@@ -760,18 +799,25 @@ const ListadoDemandas = ({
 
         loadingDataRef.current?.(true);
       } catch (error) {
-        console.error("Error al eliminar demanda en API:", error);
+        const status = error?.response?.status;
+        const mensajeBackend =
+          error?.response?.data?.error || error?.response?.data?.message;
+        setErrorAccion(
+          mensajeBackend ||
+            (status === 404
+              ? `No se encontró el endpoint o registro (404) al eliminar ID "${idApi}".`
+              : error?.message || "No se pudo eliminar la demanda."),
+        );
         if (error?.code === "ERR_NETWORK") {
           setSinBaseDatosLocal(true);
           setOcultadoPorUsuario(false);
         }
       } finally {
-        setEliminandoId(null);
+        setEliminandoClave(null);
       }
     },
     [
-      eliminandoId,
-      demandasLocales,
+      eliminandoClave,
       salirHover,
       activarEliminar,
       activarVisualizar,
@@ -875,6 +921,10 @@ const ListadoDemandas = ({
     demandaSeleccionada,
   );
 
+  const idModal = demandaSeleccionada
+    ? obtenerIdApi(demandaSeleccionada)
+    : null;
+
   return (
     <>
       <NotificacionVisualizar
@@ -903,9 +953,11 @@ const ListadoDemandas = ({
         >
           <section style={ui.cajaModal} onClick={(e) => e.stopPropagation()}>
             <h2 id="titulo-modal-demanda" style={ui.title}>
-              {mostrarEditarModal ? "Editar" : "Detalle de"} Demanda #
-              {obtenerIdRegistro(demandaSeleccionada, "")} ·{" "}
-              {demandaSeleccionada.razon_social}
+              {mostrarEditarModal ? "Editar" : "Detalle de"} Demanda
+              {idModal !== null ? ` #${idModal}` : ""}
+              {demandaSeleccionada.razon_social
+                ? ` · ${demandaSeleccionada.razon_social}`
+                : ""}
             </h2>
             <p style={ui.filaDetalle}>
               <strong>Servicio / Seguro:</strong>{" "}
@@ -1002,11 +1054,13 @@ const ListadoDemandas = ({
             {esSeguros ? (
               <BuscadorDemandasSeguros
                 textFiltrado={textFiltrado}
+                setTextosFiltrados={setTextosFiltrados}
                 textosFiltrados={setTextosFiltrados}
               />
             ) : (
               <BuscadorDemandasServicios
                 textFiltrado={textFiltrado}
+                setTextosFiltrados={setTextosFiltrados}
                 textosFiltrados={setTextosFiltrados}
                 modo={esServicios ? "servicios" : "general"}
               />
@@ -1036,16 +1090,15 @@ const ListadoDemandas = ({
             <tbody>
               {hayFilas
                 ? elementosFiltrados.map((demanda, indice) => {
-                    const idFila = obtenerIdRegistro(demanda, indice);
+                    const claveFila = obtenerClaveFila(demanda, indice);
                     const estaHovered = filaHover === indice;
-                    const estaEliminando =
-                      String(eliminandoId) === String(idFila);
+                    const estaEliminando = eliminandoClave === claveFila;
 
                     return (
                       <tr
-                        key={idFila ?? `fila-${indice}`}
+                        key={claveFila}
                         style={ui.tr(estaHovered)}
-                        onClick={() => verDemanda(idFila)}
+                        onClick={() => verDemanda(demanda)}
                         onMouseEnter={() => entrarFila(indice)}
                         onMouseLeave={salirHover}
                       >
@@ -1070,7 +1123,7 @@ const ListadoDemandas = ({
                                 onMouseLeave={salirHover}
                                 onClick={(event) => {
                                   event.stopPropagation();
-                                  eliminarDemanda(idFila);
+                                  eliminarDemanda(demanda, claveFila);
                                 }}
                               >
                                 {estaEliminando ? "Eliminando..." : "Eliminar"}
@@ -1095,6 +1148,19 @@ const ListadoDemandas = ({
           </table>
         </section>
       </section>
+
+      {errorAccion && (
+        <aside role="alert" style={ui.floatingBanner}>
+          <span>{errorAccion}</span>
+          <button
+            type="button"
+            style={ui.floatingCloseBtn}
+            onClick={() => setErrorAccion("")}
+          >
+            Cerrar
+          </button>
+        </aside>
+      )}
 
       {mostrarCartelSinBD && (
         <aside role="status" aria-live="polite" style={ui.floatingBanner}>
