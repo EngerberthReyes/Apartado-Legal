@@ -1,12 +1,25 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useForm } from "react-hook-form";
 import axios from "axios";
 import Image from "next/image";
 import styleContenedorFixed from "../informacionModal.module.css";
 import stylesContrato from "../styles-nuevocontrato.module.css";
-import { ContratoSeguroPlantilla } from "../contratoSeguroPlantilla.jsx";
+import { ContratoSeguroPlantilla } from "../contratoSeguroPlantilla";
+
+const CARPETA_FIRMAS = "/Firmas_de_Representantes_Subidos";
+const IDS_SERVICIO_VALIDOS = new Set([1, 2, 3]);
+const IDS_SEGURO_VALIDOS = new Set([4, 5, 6]);
+
+const ESTILO_FIRMA = {
+  borderRadius: "0.5rem",
+  boxShadow: "#eeeeee17 0.5rem 0.5rem 1rem, #eeeeee17 -0.5em -0.5rem 1rem",
+  marginBottom: "10px",
+  objectFit: "contain",
+  maxHeight: "240px",
+  width: "auto",
+};
 
 const formatearFechaCorta = (fecha) => {
   if (!fecha) return "No especificada";
@@ -74,6 +87,66 @@ const formatearFechaInputIso = (fecha) => {
   }
 
   return "";
+};
+
+const resolverUrlFirma = (valorFirma) => {
+  if (!valorFirma || typeof valorFirma !== "string") return "";
+  const limpio = valorFirma.trim();
+  if (!limpio) return "";
+
+  if (limpio.startsWith("http://") || limpio.startsWith("https://")) {
+    return limpio;
+  }
+
+  const sinPrefijoPublic = limpio.replace(/^\/?public\//i, "");
+  const partes = sinPrefijoPublic.split(/[/\\]/).filter(Boolean);
+  const nombreArchivo = partes[partes.length - 1];
+
+  if (!nombreArchivo) return "";
+  return `${CARPETA_FIRMAS}/${encodeURIComponent(nombreArchivo)}`;
+};
+
+const resolverTipoContratoId = (contrato) => {
+  const rawId = contrato?.id_tipo_contrato;
+  if (rawId !== undefined && rawId !== null && String(rawId).trim() !== "") {
+    const idNum = Number(rawId);
+    if (
+      Number.isInteger(idNum) &&
+      (IDS_SERVICIO_VALIDOS.has(idNum) || IDS_SEGURO_VALIDOS.has(idNum))
+    ) {
+      return idNum;
+    }
+  }
+
+  const textoTipo = String(
+    contrato?.tipo_contrato ?? contrato?.categoria_empresa ?? "",
+  )
+    .toLowerCase()
+    .trim();
+
+  if (textoTipo.includes("vida")) return 4;
+  if (textoTipo.includes("mortuor") || textoTipo.includes("funerar")) return 6;
+  if (textoTipo.includes("seguro") && textoTipo.includes("transporte"))
+    return 5;
+  if (textoTipo.includes("hospedaje")) return 1;
+  if (textoTipo.includes("transporte")) return 2;
+  if (textoTipo.includes("aliment") || textoTipo.includes("restaurante")) {
+    return 3;
+  }
+
+  return null;
+};
+
+const esContratoSeguro = (contrato) => {
+  const idResuelto = resolverTipoContratoId(contrato);
+  return idResuelto !== null && IDS_SEGURO_VALIDOS.has(idResuelto);
+};
+
+const resolverTipoServicioId = (contrato) => {
+  const idResuelto = resolverTipoContratoId(contrato);
+  return idResuelto !== null && IDS_SERVICIO_VALIDOS.has(idResuelto)
+    ? idResuelto
+    : null;
 };
 
 const ui = {
@@ -236,6 +309,528 @@ const ui = {
   },
 };
 
+const FirmaImagen = ({ valorFirma, alt, title, style }) => {
+  const [errorCarga, setErrorCarga] = useState(false);
+  const src = resolverUrlFirma(valorFirma);
+
+  if (!src || errorCarga) {
+    return (
+      <span
+        style={{
+          color: "#64748b",
+          fontSize: "0.9rem",
+          display: "inline-block",
+          marginBottom: "10px",
+        }}
+      >
+        Firma no disponible
+      </span>
+    );
+  }
+
+  return (
+    <Image
+      key={src}
+      src={src}
+      alt={alt}
+      title={title}
+      width={240}
+      height={240}
+      unoptimized
+      style={style}
+      onError={() => setErrorCarga(true)}
+    />
+  );
+};
+
+const ClausulasPorTipo = ({ tipoContratoId }) => {
+  if (tipoContratoId === 1) {
+    return (
+      <>
+        <section style={ui.card} className={stylesContrato.sectionParteUno}>
+          <h3 style={ui.cardTitle} className={stylesContrato.tituloHeader}>
+            Cláusula I: Bases del Servicio
+          </h3>
+          <p className={stylesContrato.p} style={ui.currentLabel}>
+            El Prestador se compromete a proporcionar servicios de hospedaje de
+            alta calidad para los huéspedes. Los servicios de hospedaje
+            incluyen:
+          </p>
+          <ul style={ui.currentLabel}>
+            <li>Alojamiento.</li>
+            <li>Limpieza.</li>
+            <li>Servicio al cliente.</li>
+            <li>Seguridad.</li>
+          </ul>
+          <p className={stylesContrato.p} style={ui.currentLabel}>
+            Este contrato de servicio se aplica a{" "}
+            <strong style={ui.currentValue}>Hospedaje</strong>.
+          </p>
+        </section>
+
+        <section style={ui.card} className={stylesContrato.sectionParteUno}>
+          <h3 style={ui.cardTitle} className={stylesContrato.tituloHeader}>
+            Cláusula II: Alcance y Resultados Esperados
+          </h3>
+          <p className={stylesContrato.p} style={ui.currentLabel}>
+            Los resultados que se esperan del servicio de hospedaje son:
+          </p>
+          <ul style={ui.currentLabel}>
+            <li>
+              Alojamiento: El Prestador proporcionará habitaciones limpias y
+              bien mantenidas para los huéspedes. Las habitaciones estarán
+              equipadas con todas las comodidades necesarias, incluyendo cama
+              cómoda, televisión, aire acondicionado y Wifi gratuito.
+            </li>
+            <li>
+              Limpieza: El Prestador se compromete a mantener las habitaciones y
+              las áreas comunes del alojamiento limpias y ordenadas.
+            </li>
+            <li>
+              Servicio al cliente: El Prestador proporcionará un servicio al
+              cliente amigable y eficiente para responder a cualquier pregunta o
+              inquietud que los huéspedes puedan tener.
+            </li>
+            <li>
+              Seguridad: El Prestador garantizará la seguridad de los huéspedes
+              y sus pertenencias durante su estadía.
+            </li>
+          </ul>
+        </section>
+      </>
+    );
+  }
+
+  if (tipoContratoId === 2) {
+    return (
+      <>
+        <section style={ui.card} className={stylesContrato.sectionParteUno}>
+          <h3 style={ui.cardTitle} className={stylesContrato.tituloHeader}>
+            Cláusula I: Bases del Servicio
+          </h3>
+          <p className={stylesContrato.p} style={ui.currentLabel}>
+            El Transportista se compromete a proporcionar servicios de
+            transporte seguros y eficientes para los pasajeros. Los servicios de
+            transporte incluyen:
+          </p>
+          <ul style={ui.currentLabel}>
+            <li>Transporte terrestre, aéreo o marítimo (según corresponda).</li>
+            <li>Seguridad durante el viaje.</li>
+            <li>Comodidad para los pasajeros.</li>
+            <li>Puntualidad en los horarios de salida y llegada.</li>
+            <li>
+              Asistencia en caso de necesidades especiales de los pasajeros (si
+              aplica).
+            </li>
+          </ul>
+          <p className={stylesContrato.p} style={ui.currentLabel}>
+            Este contrato de servicio se aplica a{" "}
+            <strong style={ui.currentValue}>Transporte</strong>.
+          </p>
+        </section>
+
+        <section style={ui.card} className={stylesContrato.sectionParteUno}>
+          <h3 style={ui.cardTitle} className={stylesContrato.tituloHeader}>
+            Cláusula II: Alcance y Resultados Esperados
+          </h3>
+          <p className={stylesContrato.p} style={ui.currentLabel}>
+            Los resultados esperados del servicio de transporte son:
+          </p>
+          <ul style={ui.currentLabel}>
+            <li>
+              Transporte seguro: El Transportista proporcionará un transporte
+              seguro y confiable para los pasajeros, garantizando condiciones
+              óptimas de viaje y respetando las normas de tráfico y seguridad.
+            </li>
+            <li>
+              Puntualidad: El Transportista se compromete a cumplir con los
+              horarios de salida y llegada establecidos, asegurando que los
+              pasajeros lleguen a su destino a tiempo.
+            </li>
+            <li>
+              Comodidad: Se ofrecerá un ambiente cómodo y agradable durante el
+              viaje, asegurando que los pasajeros viajen en condiciones
+              confortables y con acceso a servicios básicos como aire
+              acondicionado y asientos ergonómicos.
+            </li>
+            <li>
+              Atención al cliente: El Transportista proporcionará un servicio al
+              cliente profesional y cortés, atendiendo cualquier consulta o
+              necesidad que los pasajeros puedan tener durante el viaje.
+            </li>
+          </ul>
+        </section>
+      </>
+    );
+  }
+
+  if (tipoContratoId === 3) {
+    return (
+      <>
+        <section style={ui.card} className={stylesContrato.sectionParteUno}>
+          <h3 style={ui.cardTitle} className={stylesContrato.tituloHeader}>
+            Cláusula I: Bases del Servicio
+          </h3>
+          <p className={stylesContrato.p} style={ui.currentLabel}>
+            El Prestador se compromete a proporcionar servicios de restauración
+            de alta calidad para los clientes. Los servicios de restauración
+            incluyen:
+          </p>
+          <ul style={ui.currentLabel}>
+            <li>Suministro de alimentos y bebidas de calidad.</li>
+            <li>
+              Mantenimiento de la higiene y limpieza en todas las áreas del
+              restaurante.
+            </li>
+            <li>Atención al cliente profesional y cortés.</li>
+            <li>Garantía de seguridad alimentaria y sanitaria.</li>
+          </ul>
+          <p className={stylesContrato.p} style={ui.currentLabel}>
+            Este contrato de servicio se aplica a{" "}
+            <strong style={ui.currentValue}>Alimentación</strong>.
+          </p>
+        </section>
+
+        <section style={ui.card} className={stylesContrato.sectionParteUno}>
+          <h3 style={ui.cardTitle} className={stylesContrato.tituloHeader}>
+            Cláusula II: Alcance y Resultados Esperados
+          </h3>
+          <p className={stylesContrato.p} style={ui.currentLabel}>
+            Los resultados que se esperan del servicio de restaurante de
+            alimentación son:
+          </p>
+          <ul style={ui.currentLabel}>
+            <li>
+              Calidad de los alimentos: El Restaurante se compromete a
+              proporcionar alimentos de alta calidad, frescos y preparados con
+              los mejores estándares de higiene y seguridad alimentaria.
+            </li>
+            <li>
+              Variedad de opciones: El Restaurante ofrecerá una amplia variedad
+              de platos y menús que satisfagan los gustos y necesidades de los
+              clientes, incluyendo opciones para dietas especiales y
+              restricciones alimentarias.
+            </li>
+            <li>
+              Servicio al cliente: El Restaurante proporcionará un servicio al
+              cliente atento y profesional, asegurando una experiencia
+              gastronómica agradable y satisfactoria para todos los comensales.
+            </li>
+            <li>
+              Ambiente y limpieza: El Restaurante mantendrá un ambiente limpio,
+              acogedor y seguro para los clientes, garantizando condiciones
+              óptimas para disfrutar de la comida en un entorno agradable.
+            </li>
+          </ul>
+        </section>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <section style={ui.card} className={stylesContrato.sectionParteUno}>
+        <h3 style={ui.cardTitle} className={stylesContrato.tituloHeader}>
+          Cláusula I: Bases del Servicio
+        </h3>
+        <p className={stylesContrato.p} style={ui.currentLabel}>
+          El Prestador se compromete a proporcionar el servicio contratado
+          conforme a los términos acordados.
+        </p>
+      </section>
+
+      <section style={ui.card} className={stylesContrato.sectionParteUno}>
+        <h3 style={ui.cardTitle} className={stylesContrato.tituloHeader}>
+          Cláusula II: Alcance y Resultados Esperados
+        </h3>
+        <p className={stylesContrato.p} style={ui.currentLabel}>
+          Los resultados esperados corresponden a la prestación oportuna y
+          conforme a las condiciones pactadas.
+        </p>
+      </section>
+    </>
+  );
+};
+
+const ContenidoContratoServicio = ({
+  servicios = [],
+  especialActivo,
+  handleClick,
+}) => {
+  const listaServicios = Array.isArray(servicios) ? servicios : [];
+  const contratoPrincipal = listaServicios[0] ?? {};
+  const tipoContratoId = resolverTipoServicioId(contratoPrincipal);
+
+  const etiquetaVigencia =
+    tipoContratoId === 1
+      ? "Hospedaje"
+      : tipoContratoId === 2
+        ? "Transporte"
+        : tipoContratoId === 3
+          ? "Alimentación"
+          : "Servicio";
+
+  const tipoServicioTexto =
+    etiquetaVigencia !== "Servicio"
+      ? etiquetaVigencia
+      : contratoPrincipal.categoria_empresa ||
+        contratoPrincipal.tipo_contrato ||
+        "No especificado";
+
+  const imprimirContratoServicio = useCallback(() => {
+    const elemento = document.getElementById("imprimirContratoServicio");
+    if (!elemento) return;
+
+    const ventanaImpresion = window.open("", "_blank", "width=900,height=700");
+    if (!ventanaImpresion) return;
+
+    ventanaImpresion.document.open();
+    ventanaImpresion.document.write(`
+      <!DOCTYPE html>
+      <html lang="es">
+        <head>
+          <meta charset="UTF-8" />
+          <title>Imprimir Contrato de Servicio</title>
+          <style>
+            @media print {
+              @page {
+                size: legal;
+                margin: 1rem;
+              }
+              body {
+                font-family: "Proxima Nova", Arial, sans-serif;
+                margin: 0;
+                padding: 0;
+              }
+            }
+            body {
+              font-family: "Proxima Nova", Arial, sans-serif;
+              color: #111111;
+              padding: 1rem;
+            }
+            img {
+              max-width: 240px;
+              max-height: 240px;
+              object-fit: contain;
+            }
+          </style>
+        </head>
+        <body>
+          ${elemento.innerHTML}
+        </body>
+      </html>
+    `);
+    ventanaImpresion.document.close();
+    ventanaImpresion.focus();
+    ventanaImpresion.print();
+  }, []);
+
+  return (
+    <>
+      <section
+        className={`contratoServicio ${stylesContrato.contenedorInformacion} ${
+          especialActivo ? "" : stylesContrato.desaparecerContenedor
+        }`}
+        id="imprimirContratoServicio"
+      >
+        <header
+          style={ui.headerBox}
+          className={stylesContrato.contenedorTitulo}
+        >
+          <h2 style={ui.title} className={stylesContrato.tituloHeader}>
+            Contrato de Servicio
+          </h2>
+          <section style={ui.metaRow}>
+            <span style={ui.metaBadge}>
+              Razón Social:{" "}
+              {contratoPrincipal.razon_social || "Razón social no disponible"}
+            </span>
+            <span style={ui.metaBadge}>Tipo: {tipoServicioTexto}</span>
+          </section>
+        </header>
+
+        <section style={ui.card} className={stylesContrato.sectionParteUno}>
+          <h3 style={ui.cardTitle} className={stylesContrato.tituloHeader}>
+            Identificación de las Partes
+          </h3>
+          <p className={stylesContrato.p} style={ui.currentLabel}>
+            Prestador de Servicios:{" "}
+            <span style={ui.currentValue}>
+              {contratoPrincipal.razon_social || "No especificado"}
+            </span>
+          </p>
+          <p className={stylesContrato.p} style={ui.currentLabel}>
+            Tipo de Servicio:{" "}
+            <span style={ui.currentValue}>{tipoServicioTexto}</span>
+          </p>
+          <p className={stylesContrato.p} style={ui.currentLabel}>
+            Representante Legal:{" "}
+            <span style={ui.currentValue}>
+              {contratoPrincipal.nombre || "No especificado"}
+            </span>
+          </p>
+          <p className={stylesContrato.p} style={ui.currentLabel}>
+            Empresa que optará por el Servicio:{" "}
+            <span style={ui.currentValue}>Paquetes Turísticos</span>
+          </p>
+        </section>
+
+        <ClausulasPorTipo tipoContratoId={tipoContratoId} />
+
+        <section style={ui.card} className={stylesContrato.sectionParteUno}>
+          <h3 style={ui.cardTitle} className={stylesContrato.tituloHeader}>
+            Cláusula III: Capacidad Máxima de Personas en el Servicio
+          </h3>
+          <p className={stylesContrato.p} style={ui.currentLabel}>
+            Este servicio ofrece una capacidad máxima de personas de:{" "}
+            <span style={ui.currentValue}>
+              {contratoPrincipal.cantidad_persona ?? "No especificada"}
+            </span>
+          </p>
+        </section>
+
+        <section style={ui.card} className={stylesContrato.sectionParteUno}>
+          <h3 style={ui.cardTitle} className={stylesContrato.tituloHeader}>
+            Cláusula IV: Obligaciones de las Partes
+          </h3>
+          <p className={stylesContrato.p} style={ui.currentLabel}>
+            Ambas partes se comprometen a cumplir con las obligaciones descritas
+            en el presente contrato.
+          </p>
+        </section>
+
+        <section style={ui.card} className={stylesContrato.sectionParteUno}>
+          <h3 style={ui.cardTitle} className={stylesContrato.tituloHeader}>
+            Cláusula V: Forma de Pago
+          </h3>
+          <p className={stylesContrato.p} style={ui.currentLabel}>
+            El Servicio acuerda realizar los pagos a través de{" "}
+            <span style={ui.currentValue}>
+              {contratoPrincipal.tipo_pago || "medio no especificado"}
+            </span>{" "}
+            con un costo de{" "}
+            <span style={ui.currentValue}>
+              ${contratoPrincipal.costo ?? "0"}
+            </span>
+            .
+          </p>
+        </section>
+
+        <section style={ui.card} className={stylesContrato.sectionParteUno}>
+          <h3 style={ui.cardTitle} className={stylesContrato.tituloHeader}>
+            Cláusula VI: Vigencia del Servicio
+          </h3>
+          <p
+            className={stylesContrato.p}
+            style={{ ...ui.currentLabel, wordBreak: "break-word" }}
+          >
+            Este Servicio destinado a{" "}
+            <span style={ui.currentValue}>{etiquetaVigencia}</span> tendrá una
+            duración de vigencia desde el{" "}
+            <span style={ui.currentValue}>
+              {formatearFechaCorta(contratoPrincipal.fecha_inicio)}
+            </span>{" "}
+            hasta el{" "}
+            <span style={ui.currentValue}>
+              {formatearFechaCorta(contratoPrincipal.fecha_fin)}
+            </span>
+            .
+          </p>
+        </section>
+
+        <section style={ui.card} className={stylesContrato.sectionParteUno}>
+          <h3 style={ui.cardTitle} className={stylesContrato.tituloHeader}>
+            Cláusula VII: Cláusula de Incumplimiento
+          </h3>
+          <p className={stylesContrato.p} style={ui.currentLabel}>
+            En caso de incumplimiento del contrato por parte del Prestador, se
+            aplicarán las sanciones correspondientes por incumplimiento de las
+            cláusulas establecidas.
+          </p>
+        </section>
+
+        <section style={ui.card} className={stylesContrato.sectionParteUno}>
+          <h3 style={ui.cardTitle} className={stylesContrato.tituloHeader}>
+            Firmas
+          </h3>
+          <section
+            className={stylesContrato.contenedorFirma}
+            style={{
+              columnGap: "2rem",
+              display: "flex",
+              wordBreak: "break-word",
+              flexDirection: "row",
+              justifyContent: "center",
+            }}
+          >
+            <section
+              className={stylesContrato.contenedorFirmaInterno}
+              style={{ width: "30%" }}
+            >
+              <FirmaImagen
+                valorFirma={contratoPrincipal.firma_representante_legal}
+                alt="Firma del Representante Legal"
+                title="Firma del Representante Legal"
+                style={ESTILO_FIRMA}
+              />
+              <p style={{ ...ui.currentLabel, fontSize: "1rem" }}>
+                Firma del Representante Legal
+              </p>
+            </section>
+
+            <section
+              className={stylesContrato.contenedorFirmaInterno}
+              style={{ width: "30%", textAlign: "center" }}
+            >
+              <FirmaImagen
+                valorFirma={contratoPrincipal.firma_paquete_turistico}
+                alt="Firma de Nuestra Empresa Turística"
+                title="Firma de Nuestra Empresa Turística"
+                style={ESTILO_FIRMA}
+              />
+              <p style={{ ...ui.currentLabel, fontSize: "1rem" }}>
+                Firma del Representante de Paquetes Turísticos
+              </p>
+            </section>
+          </section>
+        </section>
+      </section>
+
+      <section
+        className={stylesContrato.sectionParteUno}
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "center",
+          gap: "0.9rem",
+          alignItems: "center",
+          marginTop: "1.25rem",
+          flexDirection: "row",
+        }}
+      >
+        <button
+          type="button"
+          className={`${stylesContrato.boton} ${stylesContrato.botonHoverRojo}`}
+          style={ui.btnCancel}
+          onClick={handleClick}
+        >
+          Cerrar la Visualización del Contrato
+        </button>
+
+        <button
+          type="button"
+          className={`${stylesContrato.boton} ${stylesContrato.botonHoverVerde}`}
+          style={ui.btnSave}
+          title="Imprimir Contrato de Servicio"
+          onClick={imprimirContratoServicio}
+        >
+          Imprimir Contrato
+        </button>
+      </section>
+    </>
+  );
+};
+
 const VisualizarContrato = ({
   visualizar,
   elementoSeleccionado = [],
@@ -268,47 +863,62 @@ const VisualizarContrato = ({
 
   return (
     <>
-      {listaSeleccionados.map((datosGet, index) => (
-        <section
-          key={datosGet.id_contrato ?? `vis-${index}`}
-          className={`animate__animated ${styleContenedorFixed.sectionFixed}`}
-          style={ui.backdrop}
-        >
-          <section
-            style={ui.modalShell}
-            className={`${styleContenedorFixed.sectionDisplay} ${styleContenedorFixed.imagenCentro} animate__animated animate__fadeInUp`}
-          >
-            <button
-              type="button"
-              onClick={handleClick}
-              style={ui.closeBtn}
-              title="Cerrar Visualización de Contratos [Atajo: Esc o Escape]"
-              aria-label="Cerrar Visualización de Contratos"
-            >
-              <Image
-                src="/IMG/Banner/x.png"
-                width={20}
-                height={20}
-                alt="Cerrar"
-              />
-            </button>
+      {listaSeleccionados.map((datosGet, index) => {
+        const contratoConTipo = {
+          ...datosGet,
+          id_tipo_contrato: resolverTipoContratoId(datosGet),
+        };
 
+        return (
+          <section
+            key={datosGet.id_contrato ?? `vis-${index}`}
+            className={`animate__animated ${styleContenedorFixed.sectionFixed}`}
+            style={ui.backdrop}
+          >
             <section
-              className={`${styleContenedorFixed.informContenedor} ${styleContenedorFixed.especialMente}`}
+              style={ui.modalShell}
+              className={`${styleContenedorFixed.sectionDisplay} ${styleContenedorFixed.imagenCentro} animate__animated animate__fadeInUp`}
             >
-              <section
-                className={`${styleContenedorFixed.contenedor} animate__animated animate__fadeInDown`}
+              <button
+                type="button"
+                onClick={handleClick}
+                style={ui.closeBtn}
+                title="Cerrar Visualización de Contratos [Atajo: Esc o Escape]"
+                aria-label="Cerrar Visualización de Contratos"
               >
-                <ContratoSeguroPlantilla
-                  handleClick={handleClick}
-                  servicios={listaSeleccionados}
-                  especialActivo={especialActivo}
+                <Image
+                  src="/IMG/Banner/x.png"
+                  width={20}
+                  height={20}
+                  alt="Cerrar"
                 />
+              </button>
+
+              <section
+                className={`${styleContenedorFixed.informContenedor} ${styleContenedorFixed.especialMente}`}
+              >
+                <section
+                  className={`${styleContenedorFixed.contenedor} animate__animated animate__fadeInDown`}
+                >
+                  {esContratoSeguro(contratoConTipo) ? (
+                    <ContratoSeguroPlantilla
+                      servicios={[contratoConTipo]}
+                      especialActivo={especialActivo}
+                      handleClick={handleClick}
+                    />
+                  ) : (
+                    <ContenidoContratoServicio
+                      handleClick={handleClick}
+                      servicios={[contratoConTipo]}
+                      especialActivo={especialActivo}
+                    />
+                  )}
+                </section>
               </section>
             </section>
           </section>
-        </section>
-      ))}
+        );
+      })}
     </>
   );
 };
@@ -423,8 +1033,8 @@ const EditarContrato = ({
               type="button"
               onClick={handleClick}
               style={ui.closeBtn}
-              title="Cerrar Edición de Contratos"
-              aria-label="Cerrar Edición de Contratos"
+              title="Cerrar Edición [Atajo: Esc o Escape]"
+              aria-label="Cerrar Edición"
             >
               <Image
                 src="/IMG/Banner/x.png"
@@ -437,206 +1047,109 @@ const EditarContrato = ({
             <section
               className={`${styleContenedorFixed.informContenedor} ${styleContenedorFixed.especialMente}`}
             >
-              <section
-                className={`${styleContenedorFixed.contenedor} animate__animated animate__fadeInUp`}
+              <form
+                onSubmit={handleSubmit(onSubmit)}
+                style={ui.card}
+                className={stylesContrato.sectionParteUno}
               >
-                <form onSubmit={handleSubmit(onSubmit)} noValidate>
-                  <header style={ui.headerBox}>
-                    <h2 style={ui.title}>Edición de Contrato</h2>
-                    <section style={ui.metaRow}>
-                      <span style={ui.metaBadge}>
-                        Empresa: {datosGet.razon_social ?? "No especificada"}
-                      </span>
-                      <span style={ui.metaBadge}>
-                        Tipo: {datosGet.tipo_contrato ?? "No especificado"}
-                      </span>
-                    </section>
-                  </header>
+                <h2 style={ui.cardTitle}>Editar Contrato</h2>
 
-                  <section style={ui.card}>
-                    <h3 style={ui.cardTitle}>Capacidad</h3>
-                    <p className={stylesContrato.p} style={ui.currentLabel}>
-                      Cantidad actual:{" "}
-                      <span style={ui.currentValue}>
-                        {datosGet.cantidad_persona ?? "No especificada"}
-                      </span>
-                    </p>
+                <div style={ui.gridTwo}>
+                  <div style={ui.fieldCol}>
+                    <label htmlFor="cantidad_persona" style={ui.currentLabel}>
+                      Capacidad de personas
+                    </label>
                     <input
-                      style={ui.input}
-                      placeholder="Nueva cantidad de personas"
-                      className={stylesContrato.inputTexto}
+                      id="cantidad_persona"
                       type="number"
-                      min="0"
+                      min="1"
+                      style={ui.input}
                       {...register("cantidad_persona", {
-                        required: "Introduzca la Cantidad de Personas",
+                        required: "La capacidad es obligatoria",
+                        min: { value: 1, message: "Debe ser al menos 1" },
                       })}
                     />
                     {errors.cantidad_persona && (
-                      <p className={stylesContrato.errorInput} style={ui.error}>
-                        {errors.cantidad_persona.message}
-                      </p>
+                      <p style={ui.error}>{errors.cantidad_persona.message}</p>
                     )}
-                  </section>
+                  </div>
 
-                  <section style={ui.card}>
-                    <h3 style={ui.cardTitle}>Forma de Pago y Costo</h3>
-                    <section style={ui.gridTwo}>
-                      <section style={ui.fieldCol}>
-                        <p className={stylesContrato.p} style={ui.currentLabel}>
-                          Método actual:{" "}
-                          <span style={ui.currentValue}>
-                            {datosGet.tipo_pago ?? "No especificado"}
-                          </span>
-                        </p>
-                        <select
-                          style={ui.input}
-                          {...register("id_metodo_pago", { required: true })}
-                          className={stylesContrato.opciones}
-                        >
-                          <option value={2}>Transferencia</option>
-                          <option value={1}>Divisa</option>
-                        </select>
-                      </section>
+                  <div style={ui.fieldCol}>
+                    <label htmlFor="costo" style={ui.currentLabel}>
+                      Costo
+                    </label>
+                    <input
+                      id="costo"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      style={ui.input}
+                      {...register("costo", {
+                        required: "El costo es obligatorio",
+                      })}
+                    />
+                    {errors.costo && (
+                      <p style={ui.error}>{errors.costo.message}</p>
+                    )}
+                  </div>
 
-                      <section style={ui.fieldCol}>
-                        <p className={stylesContrato.p} style={ui.currentLabel}>
-                          Costo actual:{" "}
-                          <span style={ui.currentValue}>
-                            {datosGet.costo ?? "0"} $
-                          </span>
-                        </p>
-                        <input
-                          placeholder="Nuevo costo del servicio"
-                          className={stylesContrato.inputTexto}
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          style={ui.input}
-                          {...register("costo", {
-                            required: "Introduzca el Costo del Servicio",
-                          })}
-                        />
-                        {errors.costo && (
-                          <p
-                            className={stylesContrato.errorInput}
-                            style={ui.error}
-                          >
-                            {errors.costo.message}
-                          </p>
-                        )}
-                      </section>
-                    </section>
-                  </section>
+                  <div style={ui.fieldCol}>
+                    <label htmlFor="fecha_inicio" style={ui.currentLabel}>
+                      Fecha de inicio
+                    </label>
+                    <input
+                      id="fecha_inicio"
+                      type="date"
+                      max={fechaFin || undefined}
+                      style={ui.input}
+                      {...register("fecha_inicio", {
+                        required: "La fecha de inicio es obligatoria",
+                      })}
+                    />
+                    {errors.fecha_inicio && (
+                      <p style={ui.error}>{errors.fecha_inicio.message}</p>
+                    )}
+                  </div>
 
-                  <section style={ui.card}>
-                    <h3 style={ui.cardTitle}>Vigencia</h3>
-                    <section style={ui.gridTwo}>
-                      <section style={ui.fieldCol}>
-                        <p className={stylesContrato.p} style={ui.currentLabel}>
-                          Inicio actual:{" "}
-                          <span style={ui.currentValue}>
-                            {formatearFechaCorta(datosGet.fecha_inicio) ||
-                              "No especificada"}
-                          </span>
-                        </p>
-                        <input
-                          id="fecha_inicio"
-                          style={ui.input}
-                          className={stylesContrato.inputTexto}
-                          {...register("fecha_inicio", {
-                            required: "Introduzca la Fecha de Inicio",
-                            validate: {
-                              fechaMenor: (valor) => {
-                                if (!fechaFin || !valor) return true;
-                                return (
-                                  new Date(valor) <= new Date(fechaFin) ||
-                                  "La fecha de inicio no puede ser mayor que la fecha de fin"
-                                );
-                              },
-                            },
-                          })}
-                          min={fechaActual || undefined}
-                          type="date"
-                        />
-                        {errors.fecha_inicio && (
-                          <p
-                            className={stylesContrato.errorInput}
-                            style={ui.error}
-                          >
-                            {errors.fecha_inicio.message}
-                          </p>
-                        )}
-                      </section>
+                  <div style={ui.fieldCol}>
+                    <label htmlFor="fecha_fin" style={ui.currentLabel}>
+                      Fecha de fin
+                    </label>
+                    <input
+                      id="fecha_fin"
+                      type="date"
+                      min={fechaInicio || fechaActual || undefined}
+                      style={ui.input}
+                      {...register("fecha_fin", {
+                        required: "La fecha de fin es obligatoria",
+                      })}
+                    />
+                    {errors.fecha_fin && (
+                      <p style={ui.error}>{errors.fecha_fin.message}</p>
+                    )}
+                  </div>
+                </div>
 
-                      <section style={ui.fieldCol}>
-                        <p className={stylesContrato.p} style={ui.currentLabel}>
-                          Fin actual:{" "}
-                          <span style={ui.currentValue}>
-                            {formatearFechaCorta(datosGet.fecha_fin) ||
-                              "No especificada"}
-                          </span>
-                        </p>
-                        <input
-                          id="fecha_fin"
-                          style={ui.input}
-                          className={stylesContrato.inputTexto}
-                          {...register("fecha_fin", {
-                            required: "Introduzca la Fecha de Fin",
-                            validate: {
-                              fechaMayor: (valor) => {
-                                if (!fechaInicio || !valor) return true;
-                                return (
-                                  new Date(valor) >= new Date(fechaInicio) ||
-                                  "La fecha de fin no puede ser menor que la fecha de inicio"
-                                );
-                              },
-                            },
-                          })}
-                          min={fechaActual || undefined}
-                          type="date"
-                        />
-                        {errors.fecha_fin && (
-                          <p
-                            className={stylesContrato.errorInput}
-                            style={ui.error}
-                          >
-                            {errors.fecha_fin.message}
-                          </p>
-                        )}
-                      </section>
-                    </section>
-                  </section>
+                {errorGuardar && <p style={ui.errorBanner}>{errorGuardar}</p>}
 
-                  {errorGuardar && (
-                    <p
-                      role="alert"
-                      className={stylesContrato.errorInput}
-                      style={ui.errorBanner}
-                    >
-                      {errorGuardar}
-                    </p>
-                  )}
-
-                  <section style={ui.actions}>
-                    <button
-                      type="button"
-                      className={`${stylesContrato.boton} ${stylesContrato.botonHoverRojo}`}
-                      style={ui.btnCancel}
-                      onClick={handleClick}
-                    >
-                      Cancelar Cambios
-                    </button>
-                    <button
-                      className={`${stylesContrato.boton} ${stylesContrato.botonHoverVerde}`}
-                      style={ui.btnSave}
-                      type="submit"
-                      disabled={isSubmitting}
-                    >
-                      {isSubmitting ? "Guardando..." : "Guardar Cambios"}
-                    </button>
-                  </section>
-                </form>
-              </section>
+                <div style={ui.actions}>
+                  <button
+                    type="button"
+                    style={ui.btnCancel}
+                    onClick={handleClick}
+                    disabled={isSubmitting}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    style={ui.btnSave}
+                    disabled={isSubmitting}
+                  >
+                    {isSubmitting ? "Guardando..." : "Guardar cambios"}
+                  </button>
+                </div>
+              </form>
             </section>
           </section>
         </section>
@@ -647,40 +1160,17 @@ const EditarContrato = ({
 
 const EliminarContrato = ({ eliminar = [], especialActivo }) => {
   const listaEliminar = Array.isArray(eliminar) ? eliminar : [];
-
   if (!especialActivo || listaEliminar.length === 0) {
     return null;
   }
 
   return (
-    <>
-      {listaEliminar.map((datosGet, index) => {
-        const nombreEmpresa = datosGet?.razon_social ?? "El contrato";
-        return (
-          <section
-            key={datosGet?.id_contrato ?? `elim-${index}`}
-            style={{ zIndex: 400 }}
-            className={`animate__animated ${styleContenedorFixed.sectionEliminar} animate__fadeInUp`}
-          >
-            <section
-              className={`${styleContenedorFixed.sectionInformacionEliminar} ${styleContenedorFixed.especialMente}`}
-            >
-              <section
-                style={ui.deleteBox}
-                className={`${styleContenedorFixed.contenedor} animate__animated`}
-              >
-                <h2
-                  className={styleContenedorFixed.tituloSection}
-                  style={ui.deleteTitle}
-                >
-                  {nombreEmpresa} se ha eliminado exitosamente.
-                </h2>
-              </section>
-            </section>
-          </section>
-        );
-      })}
-    </>
+    <section style={ui.deleteBox}>
+      <p style={ui.deleteTitle}>
+        Confirmando acción sobre {listaEliminar.length}{" "}
+        {listaEliminar.length === 1 ? "contrato" : "contratos"}...
+      </p>
+    </section>
   );
 };
 

@@ -17,7 +17,9 @@ import {
   EliminarContrato,
 } from "./RUD/visualizar-editar-eliminar.jsx";
 
+const MIN_TIPO_CONTRATO = 1;
 const MAX_TIPO_CONTRATO_SERVICIO = 3;
+const MAX_TIPO_CONTRATO = 6;
 
 const CAMPOS_BUSQUEDA = [
   "razon_social",
@@ -35,10 +37,49 @@ const COLUMNAS = [
   { campo: "fecha_fin", titulo: "Fecha de Fin" },
 ];
 
+const parsearIdTipoContrato = (valor) => {
+  if (valor === undefined || valor === null || String(valor).trim() === "") {
+    return null;
+  }
+  const num = Number(valor);
+  if (
+    !Number.isInteger(num) ||
+    num < MIN_TIPO_CONTRATO ||
+    num > MAX_TIPO_CONTRATO
+  ) {
+    return null;
+  }
+  return num;
+};
+
+const esTipoServicio = (idTipoContrato) => {
+  const id = parsearIdTipoContrato(idTipoContrato);
+  return id !== null && id <= MAX_TIPO_CONTRATO_SERVICIO;
+};
+
+const esTipoSeguro = (idTipoContrato) => {
+  const id = parsearIdTipoContrato(idTipoContrato);
+  return id !== null && id > MAX_TIPO_CONTRATO_SERVICIO;
+};
+
+const normalizarContratoConId = (contrato, fallbackContrato = null) => {
+  if (!contrato && !fallbackContrato) return null;
+  const base = { ...(fallbackContrato ?? {}), ...(contrato ?? {}) };
+  const idResuelto =
+    parsearIdTipoContrato(contrato?.id_tipo_contrato) ??
+    parsearIdTipoContrato(fallbackContrato?.id_tipo_contrato) ??
+    parsearIdTipoContrato(base.id_tipo_contrato);
+
+  return {
+    ...base,
+    id_tipo_contrato: idResuelto,
+  };
+};
+
 const obtenerClasificacionContrato = (contrato) => {
   if (!contrato || typeof contrato !== "object") return "—";
-  const idTipo = Number(contrato.id_tipo_contrato);
-  if (!Number.isFinite(idTipo) || idTipo <= 0) return "—";
+  const idTipo = parsearIdTipoContrato(contrato.id_tipo_contrato);
+  if (idTipo === null) return "—";
   return idTipo <= MAX_TIPO_CONTRATO_SERVICIO ? "Servicio" : "Seguro";
 };
 
@@ -442,12 +483,11 @@ const ListadoContratos = ({
 
   const coincideFiltroPestana = useCallback(
     (idTipoContrato) => {
-      const tipo = Number(idTipoContrato);
       if (listadoDeServicios) {
-        return tipo <= MAX_TIPO_CONTRATO_SERVICIO;
+        return esTipoServicio(idTipoContrato);
       }
       if (listadoDeSeguros) {
-        return tipo > MAX_TIPO_CONTRATO_SERVICIO;
+        return esTipoSeguro(idTipoContrato);
       }
       return true;
     },
@@ -518,34 +558,35 @@ const ListadoContratos = ({
     salirHover();
   }, [activarVisualizar, activarEditar, salirHover]);
 
-  const obtenerContrato = async (id) => {
-    const localMatch = (contratosLocales ?? []).filter(
-      (c) =>
-        coincideFiltroPestana(c.id_tipo_contrato) &&
-        Number(c.id_contrato) === Number(id),
-    );
+  const obtenerContrato = async (id, contratoReferencia = null) => {
+    const fallback =
+      contratoReferencia ??
+      (contratosLocales ?? []).find(
+        (c) => Number(c.id_contrato) === Number(id),
+      ) ??
+      null;
 
     try {
       const { data } = await axios.get(`/API/ctss_contratos/${id}`);
       setSinBaseDatosLocal(false);
       setOcultadoPorUsuario(false);
-      const lista = Array.isArray(data) ? data : data ? [data] : [];
-      const filtrados = lista.filter(
-        (c) =>
-          coincideFiltroPestana(c.id_tipo_contrato) &&
-          Number(c.id_contrato) === Number(id),
-      );
-      return filtrados.length > 0 ? filtrados : localMatch;
+      const rawItem = Array.isArray(data) ? data[0] : data;
+      const normalizado = normalizarContratoConId(rawItem, fallback);
+      return normalizado
+        ? [normalizado]
+        : fallback
+          ? [normalizarContratoConId(fallback)]
+          : [];
     } catch {
       setSinBaseDatosLocal(true);
       setOcultadoPorUsuario(false);
-      return localMatch;
+      return fallback ? [normalizarContratoConId(fallback)] : [];
     }
   };
 
-  const verContrato = async (id) => {
+  const verContrato = async (id, contratoFila = null) => {
     salirHover();
-    const [contrato] = await obtenerContrato(id);
+    const [contrato] = await obtenerContrato(id, contratoFila);
     if (!contrato) return;
 
     setElementoSeleccionado([contrato]);
@@ -555,9 +596,9 @@ const ListadoContratos = ({
     setModalAbierto(true);
   };
 
-  const editarContrato = async (id) => {
+  const editarContrato = async (id, contratoFila = null) => {
     salirHover();
-    const contrato = await obtenerContrato(id);
+    const contrato = await obtenerContrato(id, contratoFila);
     if (contrato.length === 0) return;
 
     activarEditar(contrato);
@@ -567,8 +608,8 @@ const ListadoContratos = ({
     setModalAbierto(true);
   };
 
-  const eliminarContrato = async (id) => {
-    const [contrato] = await obtenerContrato(id);
+  const eliminarContrato = async (id, contratoFila = null) => {
+    const [contrato] = await obtenerContrato(id, contratoFila);
     const nombreEmpresa = contrato?.razon_social
       ? ` de ${contrato.razon_social}`
       : "";
@@ -853,7 +894,9 @@ const ListadoContratos = ({
                       <tr
                         key={contrato.id_contrato ?? indice}
                         style={ui.tr(estaHovered)}
-                        onClick={() => verContrato(contrato.id_contrato)}
+                        onClick={() =>
+                          verContrato(contrato.id_contrato, contrato)
+                        }
                         onMouseEnter={() => entrarFila(indice)}
                         onMouseLeave={salirHover}
                       >
@@ -876,7 +919,7 @@ const ListadoContratos = ({
                                 }
                                 onMouseLeave={salirHover}
                                 onClick={() =>
-                                  editarContrato(contrato.id_contrato)
+                                  editarContrato(contrato.id_contrato, contrato)
                                 }
                               >
                                 Editar
@@ -889,7 +932,10 @@ const ListadoContratos = ({
                                 }
                                 onMouseLeave={salirHover}
                                 onClick={() =>
-                                  eliminarContrato(contrato.id_contrato)
+                                  eliminarContrato(
+                                    contrato.id_contrato,
+                                    contrato,
+                                  )
                                 }
                               >
                                 Eliminar

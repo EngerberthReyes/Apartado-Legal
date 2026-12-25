@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import stylesContrato from "./styles-nuevocontrato.module.css";
 
 const CARPETA_FIRMAS = "/Firmas_de_Representantes_Subidos";
+const IDS_SEGURO_VALIDOS = new Set([4, 5, 6]);
 
 const obtenerFechaCorta = (fecha) => {
   if (!fecha) return "No especificada";
@@ -45,7 +46,11 @@ const resolverUrlFirma = (valorFirma) => {
   const limpio = valorFirma.trim();
   if (!limpio) return "";
 
-  if (limpio.startsWith("http://") || limpio.startsWith("https://")) {
+  if (
+    limpio.startsWith("http://") ||
+    limpio.startsWith("https://") ||
+    limpio.startsWith("data:image/")
+  ) {
     return limpio;
   }
 
@@ -54,12 +59,51 @@ const resolverUrlFirma = (valorFirma) => {
   const nombreArchivo = partes[partes.length - 1];
 
   if (!nombreArchivo) return "";
-  return `${CARPETA_FIRMAS}/${encodeURIComponent(nombreArchivo)}`;
+
+  let decodificado = nombreArchivo;
+  try {
+    decodificado = decodeURIComponent(nombreArchivo);
+  } catch {
+    decodificado = nombreArchivo;
+  }
+
+  return `${CARPETA_FIRMAS}/${encodeURIComponent(decodificado)}`;
+};
+
+const resolverTipoSeguroId = (contrato) => {
+  if (!contrato || typeof contrato !== "object") return null;
+
+  if (
+    contrato?.id_tipo_contrato !== undefined &&
+    contrato?.id_tipo_contrato !== null &&
+    String(contrato.id_tipo_contrato).trim() !== ""
+  ) {
+    const idNum = Number(contrato.id_tipo_contrato);
+    if (Number.isInteger(idNum) && IDS_SEGURO_VALIDOS.has(idNum)) {
+      return idNum;
+    }
+  }
+
+  const texto = String(
+    contrato?.tipo_contrato ?? contrato?.categoria_empresa ?? "",
+  )
+    .toLowerCase()
+    .trim();
+
+  if (texto.includes("vida")) return 4;
+  if (texto.includes("mortuor") || texto.includes("funerar")) return 6;
+  if (texto.includes("seguro") && texto.includes("transporte")) return 5;
+
+  return null;
 };
 
 const FirmaBox = ({ valorFirma, alt, title, placeholderStyle }) => {
   const [errorCarga, setErrorCarga] = useState(false);
   const src = resolverUrlFirma(valorFirma);
+
+  useEffect(() => {
+    setErrorCarga(false);
+  }, [src]);
 
   if (!src || errorCarga) {
     return <span style={placeholderStyle}>Firma no disponible</span>;
@@ -67,6 +111,7 @@ const FirmaBox = ({ valorFirma, alt, title, placeholderStyle }) => {
 
   return (
     <Image
+      key={src}
       src={src}
       alt={alt}
       title={title}
@@ -151,15 +196,15 @@ const ui = {
   signaturesRow: {
     display: "flex",
     flexDirection: "row",
-    flexWrap: "nowrap",
+    flexWrap: "wrap",
     alignItems: "stretch",
+    justifyContent: "space-around",
     gap: "1.2rem",
     width: "100%",
-    overflowX: "auto",
   },
   sigCol: {
-    flex: "1 1 0",
-    minWidth: "220px",
+    flex: "1 1 240px",
+    maxWidth: "380px",
     padding: "1.1rem",
     borderRadius: "12px",
     backgroundColor: "#0b1120",
@@ -190,7 +235,7 @@ const ui = {
     fontSize: "0.95rem",
     fontWeight: 600,
     color: "#e2e8f0",
-    justifyContent: "center",
+    textAlign: "center",
   },
   actions: {
     maxWidth: "920px",
@@ -228,11 +273,20 @@ const ContratoSeguroPlantilla = ({
 }) => {
   const listaServicios = Array.isArray(servicios) ? servicios : [];
   const contratoPrincipal = listaServicios[0] ?? {};
+  const tipoContratoId = resolverTipoSeguroId(contratoPrincipal);
 
-  const tipoContratoId =
-    contratoPrincipal.id_tipo_contrato != null
-      ? Number(contratoPrincipal.id_tipo_contrato)
-      : null;
+  const etiquetaSeguro =
+    tipoContratoId === 4
+      ? "Seguro de Vida"
+      : tipoContratoId === 5
+        ? "Seguro de Transporte"
+        : tipoContratoId === 6
+          ? "Seguro Mortuorio"
+          : contratoPrincipal.tipo_contrato || "Seguro";
+
+  const tipoSeguroTexto =
+    contratoPrincipal.categoria_empresa ||
+    (tipoContratoId !== null ? etiquetaSeguro : "No especificado");
 
   const imprimirContratoSeguro = useCallback(() => {
     const elemento = document.getElementById("imprimirContratoSeguro");
@@ -312,9 +366,7 @@ const ContratoSeguroPlantilla = ({
           </p>
           <p className={stylesContrato.p} style={ui.row}>
             <span>Tipo de Seguro: </span>
-            <strong>
-              {contratoPrincipal.categoria_empresa || "No especificado"}
-            </strong>
+            <strong>{tipoSeguroTexto}</strong>
           </p>
           <p className={stylesContrato.p} style={ui.row}>
             <span>Representante Legal: </span>
@@ -392,10 +444,22 @@ const ContratoSeguroPlantilla = ({
             </>
           )}
 
+          {tipoContratoId === null && (
+            <>
+              <h2 className={stylesContrato.tituloHeader} style={ui.cardTitle}>
+                Cláusula I: Cobertura y Compromisos del Seguro
+              </h2>
+              <p className={stylesContrato.p} style={ui.row}>
+                El Prestador se compromete a proporcionar la cobertura de seguro
+                acordada conforme a los términos del presente contrato.
+              </p>
+            </>
+          )}
+
           <p className={stylesContrato.p} style={ui.row}>
             Este contrato de seguro se aplica a{" "}
             <strong>
-              {contratoPrincipal.categoria_empresa || "la categoría acordada"}
+              {contratoPrincipal.categoria_empresa || etiquetaSeguro}
             </strong>
             .
           </p>
@@ -506,6 +570,18 @@ const ContratoSeguroPlantilla = ({
               </ul>
             </>
           )}
+
+          {tipoContratoId === null && (
+            <>
+              <h2 className={stylesContrato.tituloHeader} style={ui.cardTitle}>
+                Cláusula II: Alcance y Resultados Esperados
+              </h2>
+              <p className={stylesContrato.p} style={ui.row}>
+                Los resultados esperados corresponden a la atención oportuna y
+                cobertura conforme a las condiciones pactadas.
+              </p>
+            </>
+          )}
         </section>
 
         <section className={stylesContrato.sectionParteUno} style={ui.card}>
@@ -549,9 +625,8 @@ const ContratoSeguroPlantilla = ({
             Cláusula VI: Vigencia del Servicio
           </h2>
           <p className={stylesContrato.p} style={ui.row}>
-            Este contrato destinado a{" "}
-            <strong>{contratoPrincipal.tipo_contrato || "seguro"}</strong>{" "}
-            tendrá una duración de vigencia desde el{" "}
+            Este contrato destinado a <strong>{etiquetaSeguro}</strong> tendrá
+            una duración de vigencia desde el{" "}
             <strong>{obtenerFechaCorta(contratoPrincipal.fecha_inicio)}</strong>{" "}
             hasta el{" "}
             <strong>{obtenerFechaCorta(contratoPrincipal.fecha_fin)}</strong>.
@@ -560,57 +635,47 @@ const ContratoSeguroPlantilla = ({
 
         <section className={stylesContrato.sectionParteUno} style={ui.card}>
           <h2 className={stylesContrato.tituloHeader} style={ui.cardTitle}>
-            Cláusula VII: Cláusula de Incumplimiento
-          </h2>
-          <p className={stylesContrato.p} style={ui.row}>
-            En caso de incumplimiento del contrato por parte del Prestador, se
-            aplicarán las sanciones correspondientes por incumplimiento de las
-            cláusulas establecidas.
-          </p>
-        </section>
-
-        <section className={stylesContrato.sectionParteUno} style={ui.card}>
-          <h2 className={stylesContrato.tituloHeader} style={ui.cardTitle}>
             Firmas
           </h2>
-          <section
+
+          <div
             className={stylesContrato.contenedorFirma}
             style={ui.signaturesRow}
           >
-            <section
+            <div
               className={stylesContrato.contenedorFirmaInterno}
               style={ui.sigCol}
             >
-              <section style={ui.sigBox}>
+              <div style={ui.sigBox}>
                 <FirmaBox
                   valorFirma={contratoPrincipal.firma_representante_legal}
                   alt="Firma del Representante Legal"
                   title="Firma del Representante Legal"
                   placeholderStyle={ui.sigPlaceholder}
                 />
-              </section>
+              </div>
               <p className={stylesContrato.p} style={ui.sigLabel}>
                 Firma del Representante Legal
               </p>
-            </section>
+            </div>
 
-            <section
+            <div
               className={stylesContrato.contenedorFirmaInterno}
               style={ui.sigCol}
             >
-              <section style={ui.sigBox}>
+              <div style={ui.sigBox}>
                 <FirmaBox
                   valorFirma={contratoPrincipal.firma_paquete_turistico}
                   alt="Firma de Nuestra Empresa Turística"
                   title="Firma de Nuestra Empresa Turística"
                   placeholderStyle={ui.sigPlaceholder}
                 />
-              </section>
+              </div>
               <p className={stylesContrato.p} style={ui.sigLabel}>
                 Firma del Representante de Paquetes Turísticos
               </p>
-            </section>
-          </section>
+            </div>
+          </div>
         </section>
       </section>
 

@@ -157,6 +157,18 @@ export const PUT = async (request, context) => {
       );
     }
 
+    const filasMetodo = await ejecutarConsulta(
+      "SELECT id_metodo_pago FROM ctss_metodos_pagos WHERE id_metodo_pago = ? LIMIT 1;",
+      [metodoPagoNum],
+    );
+
+    if (!Array.isArray(filasMetodo) || filasMetodo.length === 0) {
+      return NextResponse.json(
+        { error: "El método de pago indicado no existe." },
+        { status: 400 },
+      );
+    }
+
     const filasContrato = await ejecutarConsulta(
       "SELECT id_contrato, id_paquete_turistico FROM ctss_contratos WHERE id_contrato = ? LIMIT 1;",
       [idContrato],
@@ -258,15 +270,16 @@ export const DELETE = async (_request, context) => {
       }
 
       if (idPaquete) {
-        try {
+        const filasUso = await consultarFn(
+          "SELECT COUNT(*) AS total FROM ctss_contratos WHERE id_paquete_turistico = ?;",
+          [idPaquete],
+        );
+        const totalUso = Number(filasUso?.[0]?.total ?? 0);
+
+        if (totalUso === 0) {
           await consultarFn(
             "DELETE FROM ctss_paquetes_turisticos WHERE id_paquete_turistico = ?;",
             [idPaquete],
-          );
-        } catch (errPaquete) {
-          console.warn(
-            "No se eliminó el paquete turístico asociado:",
-            errPaquete?.message,
           );
         }
       }
