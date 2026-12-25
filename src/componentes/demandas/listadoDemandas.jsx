@@ -42,7 +42,7 @@ const CAMPOS_ESTADO = [
 
 const COLUMNAS = [
   { campo: "razon_social", titulo: "Entidad / Contrato" },
-  { campo: "tipo_contrato", titulo: "Servicio / Seguro" },
+  { campo: "tipo_contrato", titulo: "Tipo" },
   { campo: "motivo_demanda", titulo: "Motivo de Demanda" },
   { campo: "estado_demanda", titulo: "Estado" },
   { campo: "fecha_emision", titulo: "Fecha de Emisión" },
@@ -50,7 +50,8 @@ const COLUMNAS = [
 
 const obtenerIdApi = (item) => {
   if (!item || typeof item !== "object") return null;
-  const raw = item.id_demanda ?? item.id_incidente ?? item.id ?? null;
+  const raw =
+    item.id_contrato ?? item.id_demanda ?? item.id_incidente ?? item.id ?? null;
   if (raw === null || raw === undefined || String(raw).trim() === "") {
     return null;
   }
@@ -467,7 +468,11 @@ const ListadoDemandas = ({
   const [modalAbierto, setModalAbierto] = useState(false);
   const [filaHover, setFilaHover] = useState(null);
   const [empresaHover, setEmpresaHover] = useState("");
-  const [filtroTipo, setFiltroTipo] = useState(null);
+  const [filtroTipo, setFiltroTipo] = useState(
+    vistaActiva === "servicios" || vistaActiva === "seguros"
+      ? vistaActiva
+      : null,
+  );
   const [eliminandoClave, setEliminandoClave] = useState(null);
   const [sinBaseDatosLocal, setSinBaseDatosLocal] = useState(false);
   const [ocultadoPorUsuario, setOcultadoPorUsuario] = useState(false);
@@ -526,10 +531,8 @@ const ListadoDemandas = ({
   }, []);
 
   useEffect(() => {
-    const cambioEnProp = vistaActivaPreviaRef.current !== vistaActiva;
+    if (vistaActivaPreviaRef.current === vistaActiva) return;
     vistaActivaPreviaRef.current = vistaActiva;
-
-    if (!cambioEnProp) return;
 
     if (seleccionManualRef.current) {
       seleccionManualRef.current = false;
@@ -538,8 +541,6 @@ const ListadoDemandas = ({
 
     if (vistaActiva === "servicios" || vistaActiva === "seguros") {
       setFiltroTipo(vistaActiva);
-    } else if (vistaActiva === null || vistaActiva === "") {
-      setFiltroTipo(null);
     }
   }, [vistaActiva]);
 
@@ -591,10 +592,7 @@ const ListadoDemandas = ({
       salirHover();
       setTextosFiltrados?.("");
 
-      const siguiente =
-        objetivo !== null && filtroTipo === objetivo
-          ? null
-          : (objetivo ?? null);
+      const siguiente = objetivo ?? null;
       setFiltroTipo(siguiente);
 
       if (siguiente === "servicios") {
@@ -611,7 +609,6 @@ const ListadoDemandas = ({
       onCambiarVista?.(siguiente);
     },
     [
-      filtroTipo,
       salirHover,
       setTextosFiltrados,
       setListadoDeSeguros,
