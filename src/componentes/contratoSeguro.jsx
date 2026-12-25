@@ -318,7 +318,7 @@ const ui = {
     margin: 0,
     fontSize: "0.95rem",
     fontWeight: 600,
-    textAlign: "center",
+    justifyContent: "center",
     color: "#e2e8f0",
   },
   uploadBtn: {

@@ -1,6 +1,5 @@
 "use client";
 
-import styles from "@/app/contratos/styles-contratos.module.css";
 import styleContenedorFixed from "../../informacionModal.module.css";
 import stylesContrato from "../../styles-nuevocontrato.module.css";
 import { ContratoServicioPlantilla } from "../contratoServicioPlantilla.jsx";
@@ -10,8 +9,71 @@ import axios from "axios";
 import Image from "next/image";
 
 const formatearFechaCorta = (fecha) => {
+  if (!fecha) return "No especificada";
+
+  if (fecha instanceof Date && !Number.isNaN(fecha.getTime())) {
+    const dia = String(fecha.getDate()).padStart(2, "0");
+    const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+    const anio = fecha.getFullYear();
+    return `${dia}-${mes}-${anio}`;
+  }
+
+  const texto = String(fecha).trim();
+  const matchIso = texto.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (matchIso) {
+    const [, anio, mes, dia] = matchIso;
+    return `${dia}-${mes}-${anio}`;
+  }
+
+  const matchLatam = texto.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
+  if (matchLatam) {
+    const [, dia, mes, anio] = matchLatam;
+    return `${dia}-${mes}-${anio}`;
+  }
+
+  const parsed = new Date(texto);
+  if (!Number.isNaN(parsed.getTime())) {
+    const dia = String(parsed.getDate()).padStart(2, "0");
+    const mes = String(parsed.getMonth() + 1).padStart(2, "0");
+    const anio = parsed.getFullYear();
+    return `${dia}-${mes}-${anio}`;
+  }
+
+  return texto.split("T")[0];
+};
+
+const formatearFechaInputIso = (fecha) => {
   if (!fecha) return "";
-  return String(fecha).split("T")[0];
+
+  if (fecha instanceof Date && !Number.isNaN(fecha.getTime())) {
+    const anio = fecha.getFullYear();
+    const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+    const dia = String(fecha.getDate()).padStart(2, "0");
+    return `${anio}-${mes}-${dia}`;
+  }
+
+  const texto = String(fecha).trim();
+  const matchIso = texto.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (matchIso) {
+    const [, anio, mes, dia] = matchIso;
+    return `${anio}-${mes}-${dia}`;
+  }
+
+  const matchLatam = texto.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
+  if (matchLatam) {
+    const [, dia, mes, anio] = matchLatam;
+    return `${anio}-${mes}-${dia}`;
+  }
+
+  const parsed = new Date(texto);
+  if (!Number.isNaN(parsed.getTime())) {
+    const anio = parsed.getFullYear();
+    const mes = String(parsed.getMonth() + 1).padStart(2, "0");
+    const dia = String(parsed.getDate()).padStart(2, "0");
+    return `${anio}-${mes}-${dia}`;
+  }
+
+  return "";
 };
 
 const ui = {
@@ -127,6 +189,15 @@ const ui = {
     margin: 0,
     fontSize: "0.85rem",
     color: "#fca5a5",
+  },
+  errorBanner: {
+    margin: "0.75rem 0 0",
+    padding: "0.75rem 1rem",
+    borderRadius: "10px",
+    backgroundColor: "#ef444422",
+    border: "1px solid #ef444466",
+    color: "#fecaca",
+    fontSize: "0.9rem",
   },
   actions: {
     display: "flex",
@@ -263,6 +334,7 @@ const EditarContrato = ({
 
   const [fechaActual, setFechaActual] = useState("");
   const [id, setId] = useState(null);
+  const [errorGuardar, setErrorGuardar] = useState("");
 
   const listaEditar = Array.isArray(editar) ? editar : [];
   const contratoActual = listaEditar[0] ?? null;
@@ -275,23 +347,33 @@ const EditarContrato = ({
 
   useEffect(() => {
     if (contratoActual) {
+      setErrorGuardar("");
       setId(contratoActual.id_contrato ?? null);
       reset({
         cantidad_persona: contratoActual.cantidad_persona ?? "",
         id_metodo_pago: contratoActual.id_metodo_pago ?? 2,
         costo: contratoActual.costo ?? "",
-        fecha_inicio: formatearFechaCorta(contratoActual.fecha_inicio),
-        fecha_fin: formatearFechaCorta(contratoActual.fecha_fin),
+        fecha_inicio: formatearFechaInputIso(contratoActual.fecha_inicio),
+        fecha_fin: formatearFechaInputIso(contratoActual.fecha_fin),
       });
     }
   }, [contratoActual, reset]);
 
   const onSubmit = async (datosEditados) => {
     const contratoId = id ?? contratoActual?.id_contrato;
-    if (!contratoId) return;
+    if (!contratoId) {
+      setErrorGuardar("No se encontró el ID del contrato a editar.");
+      return;
+    }
+
+    setErrorGuardar("");
+
     try {
-      await axios.put(`/API/ctss_contratos/${contratoId}`, datosEditados);
-      alert("Cambios Guardados Correctamente");
+      await axios.put(`/API/ctss_contratos/${contratoId}`, {
+        ...datosEditados,
+        fecha_inicio: formatearFechaInputIso(datosEditados.fecha_inicio),
+        fecha_fin: formatearFechaInputIso(datosEditados.fecha_fin),
+      });
       if (typeof handleClick === "function") {
         handleClick();
       }
@@ -299,6 +381,11 @@ const EditarContrato = ({
       reset();
     } catch (error) {
       console.error(error);
+      setErrorGuardar(
+        error?.response?.data?.error ||
+          error?.message ||
+          "Error al actualizar el contrato.",
+      );
     }
   };
 
@@ -461,8 +548,7 @@ const EditarContrato = ({
                         <p className={stylesContrato.p} style={ui.currentLabel}>
                           Inicio actual:{" "}
                           <span style={ui.currentValue}>
-                            {formatearFechaCorta(datosGet.fecha_inicio) ||
-                              "No especificada"}
+                            {formatearFechaCorta(datosGet.fecha_inicio)}
                           </span>
                         </p>
                         <input
@@ -499,8 +585,7 @@ const EditarContrato = ({
                         <p className={stylesContrato.p} style={ui.currentLabel}>
                           Fin actual:{" "}
                           <span style={ui.currentValue}>
-                            {formatearFechaCorta(datosGet.fecha_fin) ||
-                              "No especificada"}
+                            {formatearFechaCorta(datosGet.fecha_fin)}
                           </span>
                         </p>
                         <input
@@ -534,6 +619,16 @@ const EditarContrato = ({
                       </section>
                     </section>
                   </section>
+
+                  {errorGuardar && (
+                    <p
+                      role="alert"
+                      className={stylesContrato.errorInput}
+                      style={ui.errorBanner}
+                    >
+                      {errorGuardar}
+                    </p>
+                  )}
 
                   <section style={ui.actions}>
                     <button

@@ -116,14 +116,25 @@ const SERVICIOS = {
   },
 };
 
-const resolverConfigServicio = (opcion) => {
-  if (!opcion || typeof opcion !== "string") return null;
-  if (SERVICIOS[opcion]) return SERVICIOS[opcion];
-  const normalizada = opcion
+const normalizarTexto = (texto) =>
+  texto
     .trim()
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
+
+const esOpcionSeguro = (opcion) => {
+  if (!opcion || typeof opcion !== "string") return false;
+  const normalizada = normalizarTexto(opcion);
+  return normalizada.includes("seguro") || normalizada.includes("asegur");
+};
+
+const resolverConfigServicio = (opcion) => {
+  if (!opcion || typeof opcion !== "string" || esOpcionSeguro(opcion)) {
+    return null;
+  }
+  if (SERVICIOS[opcion]) return SERVICIOS[opcion];
+  const normalizada = normalizarTexto(opcion);
   if (normalizada.includes("hosped")) return SERVICIOS.Hospedaje;
   if (normalizada.includes("transp")) return SERVICIOS.Transporte;
   if (normalizada.includes("restaur") || normalizada.includes("aliment")) {
@@ -304,7 +315,7 @@ const ui = {
     margin: 0,
     fontSize: "0.95rem",
     fontWeight: 600,
-    textAlign: "center",
+    justifyContent: "center",
     color: "#e2e8f0",
   },
   uploadBtn: {
@@ -571,9 +582,18 @@ const ContratoServicio = ({
     return (
       <section style={ui.shell}>
         <p style={{ margin: 0, color: "#cbd5e1" }}>
-          Seleccione un tipo de servicio válido para mostrar el formulario de
-          contrato (actual:{" "}
-          <strong>{String(opcionServicio || "Ninguno")}</strong>).
+          {esOpcionSeguro(opcionServicio) ? (
+            <>
+              La opción <strong>{opcionServicio}</strong> corresponde al flujo
+              de seguros y no a un contrato de servicio.
+            </>
+          ) : (
+            <>
+              Seleccione un tipo de servicio válido para mostrar el formulario
+              de contrato (actual:{" "}
+              <strong>{String(opcionServicio || "Ninguno")}</strong>).
+            </>
+          )}
         </p>
       </section>
     );

@@ -1,9 +1,148 @@
 import { NextResponse } from "next/server";
-import { ejecutarConsulta } from "@/libreria/libreria.js";
+import * as libreria from "@/libreria/libreria.js";
+
+const { ejecutarConsulta, ejecutarTransaccion } = libreria;
+
+const MAX_TIPO_CONTRATO_SERVICIO = 3;
 
 const MAPA_TIPO_CONTRATO = {
   "Restaurante (Alimentacion)": "Alimentación",
-  "Seguro Transporte": "Transporte",
+  "Seguro Transporte": "Seguro Transporte",
+  "Transportes asegurados": "Seguro Transporte",
+  "Transporte asegurado": "Seguro Transporte",
+};
+
+const normalizarTexto = (valor) =>
+  (valor ?? "")
+    .toString()
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+const esSeguroTransporte = (valor) => {
+  const norm = normalizarTexto(valor);
+  return (
+    norm.includes("transp") &&
+    (norm.includes("segur") || norm.includes("asegur"))
+  );
+};
+
+const esFechaIsoValida = (fechaStr) => {
+  if (typeof fechaStr !== "string") return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fechaStr.trim());
+  if (!match) return false;
+  const anio = Number(match[1]);
+  const mes = Number(match[2]);
+  const dia = Number(match[3]);
+  const fecha = new Date(Date.UTC(anio, mes - 1, dia));
+  return (
+    fecha.getUTCFullYear() === anio &&
+    fecha.getUTCMonth() === mes - 1 &&
+    fecha.getUTCDate() === dia
+  );
+};
+
+const resolverIdTipoContrato = async (tipoContratoRaw) => {
+  const original = (tipoContratoRaw ?? "").toString().trim();
+  if (!original) return null;
+
+  if (esSeguroTransporte(original)) {
+    const filasSeguroTransporte = await ejecutarConsulta(
+      `SELECT id_tipo_contrato
+       FROM ctss_tipos_contratos
+       WHERE id_tipo_contrato > ?
+         AND (
+           LOWER(tipo_contrato) LIKE '%transp%'
+           OR LOWER(tipo_contrato) LIKE '%segur%'
+           OR LOWER(tipo_contrato) LIKE '%asegur%'
+         )
+       ORDER BY id_tipo_contrato ASC
+       LIMIT 1;`,
+      [MAX_TIPO_CONTRATO_SERVICIO],
+    );
+    if (filasSeguroTransporte?.length) {
+      return filasSeguroTransporte[0].id_tipo_contrato;
+    }
+  }
+
+  const mapeado = MAPA_TIPO_CONTRATO[original] ?? original;
+
+  let filas = await ejecutarConsulta(
+    "SELECT id_tipo_contrato FROM ctss_tipos_contratos WHERE tipo_contrato = ? LIMIT 1;",
+    [mapeado],
+  );
+
+  if (!filas?.length && mapeado !== original) {
+    filas = await ejecutarConsulta(
+      "SELECT id_tipo_contrato FROM ctss_tipos_contratos WHERE tipo_contrato = ? LIMIT 1;",
+      [original],
+    );
+  }
+
+  return filas?.length ? filas[0].id_tipo_contrato : null;
+};
+
+const resolverRepresentanteLegal = async ({
+  idEmpresa,
+  firmaRepresentanteLegal,
+  tipoContrato,
+}) => {
+  const nombreRep = (firmaRepresentanteLegal ?? "").toString().trim();
+
+  if (nombreRep) {
+    const filasRepNombre = await ejecutarConsulta(
+      `
+      SELECT r.id_representante_legal
+      FROM ctss_representantes_legales r
+      JOIN ctss_personas p ON r.id_persona = p.id_persona
+      WHERE r.id_empresa = ?
+        AND CONCAT_WS(' ', p.nombre, p.apellido) = ?
+      LIMIT 1;
+      `,
+      [idEmpresa, nombreRep],
+    );
+    if (filasRepNombre?.length) {
+      return filasRepNombre[0].id_representante_legal;
+    }
+  }
+
+  const filasRepEmpresa = await ejecutarConsulta(
+    `
+    SELECT r.id_representante_legal
+    FROM ctss_representantes_legales r
+    WHERE r.id_empresa = ?
+    LIMIT 1;
+    `,
+    [idEmpresa],
+  );
+  if (filasRepEmpresa?.length) {
+    return filasRepEmpresa[0].id_representante_legal;
+  }
+
+  const categoriaBusqueda = esSeguroTransporte(tipoContrato)
+    ? "Transporte"
+    : (MAPA_TIPO_CONTRATO[tipoContrato] ?? tipoContrato);
+
+  if (!categoriaBusqueda) return null;
+
+  const filasRepGeneral = await ejecutarConsulta(
+    `
+    SELECT r.id_representante_legal
+    FROM ctss_representantes_legales r
+    JOIN ctss_personas p ON r.id_persona = p.id_persona
+    JOIN ctss_empresas e ON r.id_empresa = e.id_empresa
+    JOIN ctss_tipos_de_empresas AS te ON e.id_tipo_empresa = te.id_tipo_empresa
+    JOIN ctss_tipos_personas tp ON p.id_tipo_persona = tp.id_tipo_persona
+    WHERE tp.tipo_persona = 'Jurídica' AND te.categoria_empresa = ?
+    LIMIT 1;
+    `,
+    [categoriaBusqueda],
+  );
+
+  return filasRepGeneral?.length
+    ? filasRepGeneral[0].id_representante_legal
+    : null;
 };
 
 export const GET = async () => {
@@ -18,7 +157,7 @@ export const GET = async () => {
         te.categoria_empresa,
         rl.id_representante_legal,
         ct.id_incidente,
-        CONCAT(p.nombre, ' ', p.apellido) AS nombre,
+        CONCAT_WS(' ', p.nombre, p.apellido) AS nombre,
         rl.firma_representante_legal,
         c.firma_paquete_turistico,
         tc.id_tipo_contrato
@@ -47,7 +186,7 @@ export const GET = async () => {
     const resultado = await ejecutarConsulta(consulta);
     return NextResponse.json(resultado);
   } catch (error) {
-    console.error("Error:", error);
+    console.error("Error en GET /API/ctss_contratos:", error);
     return NextResponse.json(
       { error: "Error al obtener los datos de la base de datos." },
       { status: 500 },
@@ -68,9 +207,10 @@ export const POST = async (request) => {
       fecha_fin,
       firma_paquete_turistico,
       tipo_contrato,
-    } = requestBody;
+    } = requestBody ?? {};
 
-    if (!tipo_empresa || !String(tipo_empresa).trim()) {
+    const razonSocialLimpia = (tipo_empresa ?? "").toString().trim();
+    if (!razonSocialLimpia) {
       return NextResponse.json(
         { error: "Debe seleccionar una empresa." },
         { status: 400 },
@@ -94,9 +234,19 @@ export const POST = async (request) => {
       );
     }
 
-    if (!fecha_inicio || !fecha_fin) {
+    const inicioStr = (fecha_inicio ?? "").toString().trim();
+    const finStr = (fecha_fin ?? "").toString().trim();
+
+    if (!esFechaIsoValida(inicioStr) || !esFechaIsoValida(finStr)) {
       return NextResponse.json(
-        { error: "Debe indicar fecha de inicio y fecha de fin." },
+        { error: "Debe indicar fechas válidas (AAAA-MM-DD) de inicio y fin." },
+        { status: 400 },
+      );
+    }
+
+    if (finStr < inicioStr) {
+      return NextResponse.json(
+        { error: "La fecha de fin no puede ser menor que la fecha de inicio." },
         { status: 400 },
       );
     }
@@ -104,7 +254,7 @@ export const POST = async (request) => {
     // 1. Buscar id_empresa por razón social
     const filasEmpresa = await ejecutarConsulta(
       "SELECT id_empresa FROM ctss_empresas WHERE razon_social = ? LIMIT 1;",
-      [String(tipo_empresa).trim()],
+      [razonSocialLimpia],
     );
 
     if (!filasEmpresa?.length) {
@@ -117,100 +267,36 @@ export const POST = async (request) => {
 
     // 2. Resolver id_metodo_pago
     let idMetodoPagoFinal = Number(id_metodo_pago);
-    if (Number.isNaN(idMetodoPagoFinal)) {
+    if (!Number.isInteger(idMetodoPagoFinal) || idMetodoPagoFinal <= 0) {
       const filasMetodo = await ejecutarConsulta(
         "SELECT id_metodo_pago FROM ctss_metodos_pagos WHERE tipo_pago = ? LIMIT 1;",
-        [id_metodo_pago],
+        [String(id_metodo_pago ?? "").trim()],
       );
       if (!filasMetodo?.length) {
         return NextResponse.json(
           { error: "Método de pago no válido." },
-          { status: 404 },
+          { status: 400 },
         );
       }
       idMetodoPagoFinal = filasMetodo[0].id_metodo_pago;
     }
 
-    // 3. Normalizar tipo_contrato y buscar id_tipo_contrato
-    const tipoContratoNormalizado =
-      MAPA_TIPO_CONTRATO[tipo_contrato] ?? tipo_contrato;
+    // 3. Resolver id_tipo_contrato evitando que un seguro caiga en servicios
+    const id_tipo_contrato = await resolverIdTipoContrato(tipo_contrato);
 
-    let filasTipoContrato = await ejecutarConsulta(
-      "SELECT id_tipo_contrato FROM ctss_tipos_contratos WHERE tipo_contrato = ? LIMIT 1;",
-      [tipoContratoNormalizado],
-    );
-
-    if (
-      !filasTipoContrato?.length &&
-      tipoContratoNormalizado !== tipo_contrato
-    ) {
-      filasTipoContrato = await ejecutarConsulta(
-        "SELECT id_tipo_contrato FROM ctss_tipos_contratos WHERE tipo_contrato = ? LIMIT 1;",
-        [tipo_contrato],
-      );
-    }
-
-    if (!filasTipoContrato?.length) {
+    if (!id_tipo_contrato) {
       return NextResponse.json(
         { error: `Tipo de contrato no encontrado (${tipo_contrato}).` },
         { status: 404 },
       );
     }
-    const id_tipo_contrato = filasTipoContrato[0].id_tipo_contrato;
 
-    // 4. Buscar representante legal de la empresa
-    let id_representante_legal = null;
-
-    if (firma_representante_legal) {
-      const filasRepNombre = await ejecutarConsulta(
-        `
-        SELECT r.id_representante_legal
-        FROM ctss_representantes_legales r
-        JOIN ctss_personas p ON r.id_persona = p.id_persona
-        WHERE r.id_empresa = ?
-          AND CONCAT(p.nombre, ' ', p.apellido) = ?
-        LIMIT 1;
-        `,
-        [id_empresa, firma_representante_legal],
-      );
-      if (filasRepNombre?.length) {
-        id_representante_legal = filasRepNombre[0].id_representante_legal;
-      }
-    }
-
-    if (!id_representante_legal) {
-      const filasRepEmpresa = await ejecutarConsulta(
-        `
-        SELECT r.id_representante_legal
-        FROM ctss_representantes_legales r
-        WHERE r.id_empresa = ?
-        LIMIT 1;
-        `,
-        [id_empresa],
-      );
-      if (filasRepEmpresa?.length) {
-        id_representante_legal = filasRepEmpresa[0].id_representante_legal;
-      }
-    }
-
-    if (!id_representante_legal) {
-      const filasRepGeneral = await ejecutarConsulta(
-        `
-        SELECT r.id_representante_legal
-        FROM ctss_representantes_legales r
-        JOIN ctss_personas p ON r.id_persona = p.id_persona
-        JOIN ctss_empresas e ON r.id_empresa = e.id_empresa
-        JOIN ctss_tipos_de_empresas AS te ON e.id_tipo_empresa = te.id_tipo_empresa
-        JOIN ctss_tipos_personas tp ON p.id_tipo_persona = tp.id_tipo_persona
-        WHERE tp.tipo_persona = 'Jurídica' AND te.categoria_empresa = ?
-        LIMIT 1;
-        `,
-        [tipoContratoNormalizado],
-      );
-      if (filasRepGeneral?.length) {
-        id_representante_legal = filasRepGeneral[0].id_representante_legal;
-      }
-    }
+    // 4. Resolver representante legal
+    const id_representante_legal = await resolverRepresentanteLegal({
+      idEmpresa: id_empresa,
+      firmaRepresentanteLegal: firma_representante_legal,
+      tipoContrato: tipo_contrato,
+    });
 
     if (!id_representante_legal) {
       return NextResponse.json(
@@ -219,49 +305,71 @@ export const POST = async (request) => {
       );
     }
 
-    // 5. Insertar paquete turístico y obtener su ID generado
-    const resPaquete = await ejecutarConsulta(
-      "INSERT INTO ctss_paquetes_turisticos (cantidad_persona, costo, fecha_inicio, fecha_fin) VALUES (?, ?, ?, ?);",
-      [cantidadNum, costoNum, fecha_inicio, fecha_fin],
-    );
-    const id_paquete_turistico = resPaquete.insertId;
+    const firmaLimpia =
+      typeof firma_paquete_turistico === "string" &&
+      firma_paquete_turistico.trim()
+        ? firma_paquete_turistico.trim()
+        : null;
 
-    if (!id_paquete_turistico) {
-      return NextResponse.json(
-        { error: "No se pudo obtener el ID del paquete turístico creado." },
-        { status: 500 },
+    const crearEnBd = async (consultarFn) => {
+      const resPaquete = await consultarFn(
+        "INSERT INTO ctss_paquetes_turisticos (cantidad_persona, costo, fecha_inicio, fecha_fin) VALUES (?, ?, ?, ?);",
+        [cantidadNum, costoNum, inicioStr, finStr],
       );
-    }
+      const id_paquete_turistico = resPaquete?.insertId;
 
-    // 6. Obtener fecha actual e insertar en ctss_contratos
-    const filasFecha = await ejecutarConsulta(
-      "SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d') AS fecha;",
+      if (!id_paquete_turistico) {
+        throw new Error(
+          "No se pudo obtener el ID del paquete turístico creado.",
+        );
+      }
+
+      const filasFecha = await consultarFn(
+        "SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d') AS fecha;",
+      );
+      const fecha_firma_contrato =
+        filasFecha?.[0]?.fecha ?? new Date().toISOString().slice(0, 10);
+
+      const resContrato = await consultarFn(
+        `
+        INSERT INTO ctss_contratos
+        (id_empresa, id_paquete_turistico, id_representante_legal, id_metodo_pago, firma_paquete_turistico, fecha_firma_contrato, id_tipo_contrato)
+        VALUES (?, ?, ?, ?, ?, ?, ?);
+        `,
+        [
+          id_empresa,
+          id_paquete_turistico,
+          id_representante_legal,
+          idMetodoPagoFinal,
+          firmaLimpia,
+          fecha_firma_contrato,
+          id_tipo_contrato,
+        ],
+      );
+
+      if (!resContrato?.affectedRows) {
+        throw new Error("No se insertó el contrato en la base de datos.");
+      }
+
+      return {
+        id_contrato: resContrato.insertId,
+        affectedRows: resContrato.affectedRows,
+      };
+    };
+
+    const resultadoInsercion =
+      typeof ejecutarTransaccion === "function"
+        ? await ejecutarTransaccion(crearEnBd)
+        : await crearEnBd(ejecutarConsulta);
+
+    return NextResponse.json(
+      {
+        ok: true,
+        id_contrato: resultadoInsercion.id_contrato,
+        affectedRows: resultadoInsercion.affectedRows,
+      },
+      { status: 201 },
     );
-    const fecha_firma_contrato =
-      filasFecha?.[0]?.fecha ?? new Date().toISOString().slice(0, 10);
-
-    const resContrato = await ejecutarConsulta(
-      `
-      INSERT INTO ctss_contratos
-      (id_empresa, id_paquete_turistico, id_representante_legal, id_metodo_pago, firma_paquete_turistico, fecha_firma_contrato, id_tipo_contrato)
-      VALUES (?, ?, ?, ?, ?, ?, ?);
-      `,
-      [
-        id_empresa,
-        id_paquete_turistico,
-        id_representante_legal,
-        idMetodoPagoFinal,
-        firma_paquete_turistico ?? null,
-        fecha_firma_contrato,
-        id_tipo_contrato,
-      ],
-    );
-
-    return NextResponse.json({
-      ok: true,
-      id_contrato: resContrato.insertId,
-      affectedRows: resContrato.affectedRows,
-    });
   } catch (error) {
     console.error("Error al insertar datos en la base de datos:", error);
     return NextResponse.json(

@@ -8,6 +8,40 @@ import styleContenedorFixed from "@/componentes/informacionModal.module.css";
 import stylesContrato from "@/componentes/demandas/styles-nuevademanda.module.css";
 import { ContratoServicioPlantilla } from "@/componentes/demandas/contratoServicioPlantilla.jsx";
 
+const formatearFechaInputIso = (fecha) => {
+  if (!fecha) return "";
+
+  if (fecha instanceof Date && !Number.isNaN(fecha.getTime())) {
+    const anio = fecha.getFullYear();
+    const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+    const dia = String(fecha.getDate()).padStart(2, "0");
+    return `${anio}-${mes}-${dia}`;
+  }
+
+  const texto = String(fecha).trim();
+  const matchIso = texto.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (matchIso) {
+    const [, anio, mes, dia] = matchIso;
+    return `${anio}-${mes}-${dia}`;
+  }
+
+  const matchLatam = texto.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
+  if (matchLatam) {
+    const [, dia, mes, anio] = matchLatam;
+    return `${anio}-${mes}-${dia}`;
+  }
+
+  const parsed = new Date(texto);
+  if (!Number.isNaN(parsed.getTime())) {
+    const anio = parsed.getFullYear();
+    const mes = String(parsed.getMonth() + 1).padStart(2, "0");
+    const dia = String(parsed.getDate()).padStart(2, "0");
+    return `${anio}-${mes}-${dia}`;
+  }
+
+  return "";
+};
+
 const ui = {
   backdrop: {
     display: "flex",
@@ -116,6 +150,15 @@ const ui = {
     margin: 0,
     fontSize: "0.85rem",
     color: "#fca5a5",
+  },
+  errorBanner: {
+    margin: "0.75rem 0 0",
+    padding: "0.75rem 1rem",
+    borderRadius: "10px",
+    backgroundColor: "#ef444422",
+    border: "1px solid #ef444466",
+    color: "#fecaca",
+    fontSize: "0.9rem",
   },
   actions: {
     display: "flex",
@@ -247,6 +290,7 @@ const EditarContrato = ({
   } = useForm();
 
   const [id, setId] = useState(null);
+  const [errorGuardar, setErrorGuardar] = useState("");
 
   const listaEditar = Array.isArray(editar) ? editar : [];
   const demandaActual = listaEditar[0] ?? null;
@@ -254,37 +298,52 @@ const EditarContrato = ({
 
   useEffect(() => {
     if (demandaActual) {
+      setErrorGuardar("");
       setId(demandaActual.id_contrato ?? null);
       reset({
         descripcion_incidente: demandaActual.descripcion_incidente ?? "",
-        fecha_incidente: demandaActual.fecha_incidente
-          ? String(demandaActual.fecha_incidente).split("T")[0]
-          : "",
+        fecha_incidente: formatearFechaInputIso(demandaActual.fecha_incidente),
       });
     }
   }, [demandaActual, reset]);
 
   const onSubmit = async (datosEditados) => {
     const demandaId = id ?? demandaActual?.id_contrato;
-    if (!demandaId) return;
+    if (!demandaId) {
+      setErrorGuardar("No se encontró el ID de la demanda a editar.");
+      return;
+    }
+
+    setErrorGuardar("");
+
     try {
-      await axios.put(`/API/ctss_demandas/${demandaId}`, datosEditados);
+      await axios.put(`/API/ctss_demandas/${demandaId}`, {
+        ...datosEditados,
+        descripcion_incidente: (
+          datosEditados.descripcion_incidente ?? ""
+        ).trim(),
+        fecha_incidente: formatearFechaInputIso(datosEditados.fecha_incidente),
+      });
       handleClick?.();
       await loadingData?.();
-      alert("Cambios Guardados Correctamente");
       reset();
     } catch (error) {
       console.error("Error al editar demanda:", error);
+      setErrorGuardar(
+        error?.response?.data?.error ||
+          error?.message ||
+          "Error al actualizar la demanda.",
+      );
     }
   };
 
   const teclaEscapeEditar = useCallback(
     (event) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !isSubmitting) {
         handleClick?.();
       }
     },
-    [handleClick],
+    [handleClick, isSubmitting],
   );
 
   useEffect(() => {
@@ -317,6 +376,7 @@ const EditarContrato = ({
               aria-label="Cerrar edición de demanda"
               style={ui.closeBtn}
               title="Cerrar Edición de Demanda"
+              disabled={isSubmitting}
             >
               <Image
                 src="/IMG/Banner/x.png"
@@ -404,12 +464,23 @@ const EditarContrato = ({
                     )}
                   </section>
 
+                  {errorGuardar && (
+                    <p
+                      role="alert"
+                      className={stylesContrato.errorInput}
+                      style={ui.errorBanner}
+                    >
+                      {errorGuardar}
+                    </p>
+                  )}
+
                   <section style={ui.actions}>
                     <button
                       type="button"
                       className={`${stylesContrato.boton} ${stylesContrato.botonHoverRojo}`}
                       style={ui.btnCancel}
                       onClick={() => handleClick?.()}
+                      disabled={isSubmitting}
                     >
                       Cancelar Cambios
                     </button>

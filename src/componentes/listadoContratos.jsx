@@ -457,24 +457,22 @@ const ListadoContratos = ({
   const elementosFiltrados = useMemo(() => {
     const termino = (textFiltrado ?? "").trim().toLowerCase();
 
-    return (contratosLocales ?? [])
-      .filter(
-        (elemento) =>
-          elemento &&
-          typeof elemento === "object" &&
-          coincideFiltroPestana(elemento.id_tipo_contrato) &&
-          (!termino ||
-            CAMPOS_BUSQUEDA.some((campo) => {
-              const valorCampo =
-                campo === "id_tipo_contrato"
-                  ? `${obtenerClasificacionContrato(elemento)} ${elemento[campo] ?? ""}`
-                  : elemento[campo];
-              return String(valorCampo ?? "")
-                .toLowerCase()
-                .includes(termino);
-            })),
-      )
-      .reverse();
+    return (contratosLocales ?? []).filter(
+      (elemento) =>
+        elemento &&
+        typeof elemento === "object" &&
+        coincideFiltroPestana(elemento.id_tipo_contrato) &&
+        (!termino ||
+          CAMPOS_BUSQUEDA.some((campo) => {
+            const valorCampo =
+              campo === "id_tipo_contrato"
+                ? `${obtenerClasificacionContrato(elemento)} ${elemento[campo] ?? ""}`
+                : elemento[campo];
+            return String(valorCampo ?? "")
+              .toLowerCase()
+              .includes(termino);
+          })),
+    );
   }, [contratosLocales, textFiltrado, coincideFiltroPestana]);
 
   const hayFilas = elementosFiltrados.length > 0;
@@ -674,14 +672,14 @@ const ListadoContratos = ({
 
   const mensajeVacio = textFiltrado ? (
     <>
-      Sin resultados para{" "}
-      <strong>
-        &quot;
-        {textFiltrado.length > 24
-          ? `${textFiltrado.substring(0, 24)}...`
-          : textFiltrado}
-        &quot;
-      </strong>
+      <p>
+        Sin resultados para{" "}
+        <strong>
+          {textFiltrado.length > 24
+            ? `${textFiltrado.substring(0, 24)}...`
+            : textFiltrado}
+        </strong>
+      </p>
     </>
   ) : (
     textoSinRegistros

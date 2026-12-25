@@ -1,15 +1,34 @@
 import { NextResponse } from "next/server";
-import { ejecutarConsulta } from "@/libreria/libreria.js";
+import * as libreria from "@/libreria/libreria.js";
+
+const { ejecutarConsulta, ejecutarTransaccion } = libreria;
+
+const METODOS_PAGO_ID = {
+  Divisa: 1,
+  Transferencia: 2,
+};
 
 function esEnteroPositivo(valor) {
   const num = Number(valor);
   return Number.isInteger(num) && num > 0 ? num : null;
 }
 
-const METODOS_PAGO_ID = {
-  Divisa: 1,
-  Transferencia: 2,
-};
+function esFechaIsoValida(fechaStr) {
+  if (typeof fechaStr !== "string") return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fechaStr.trim());
+  if (!match) return false;
+
+  const anio = Number(match[1]);
+  const mes = Number(match[2]);
+  const dia = Number(match[3]);
+  const fecha = new Date(Date.UTC(anio, mes - 1, dia));
+
+  return (
+    fecha.getUTCFullYear() === anio &&
+    fecha.getUTCMonth() === mes - 1 &&
+    fecha.getUTCDate() === dia
+  );
+}
 
 export const GET = async (_request, context) => {
   try {
@@ -41,7 +60,7 @@ export const GET = async (_request, context) => {
          pt.fecha_inicio,
          pt.fecha_fin,
          mp.tipo_pago,
-         CONCAT(p.nombre, ' ', p.apellido) AS nombre,
+         CONCAT_WS(' ', p.nombre, p.apellido) AS nombre,
          rl.firma_representante_legal
        FROM ctss_contratos AS c
        LEFT JOIN ctss_empresas AS e
@@ -100,6 +119,8 @@ export const PUT = async (request, context) => {
     const costoNum = Number(costo);
     const metodoPagoNum =
       METODOS_PAGO_ID[id_metodo_pago] ?? Number(id_metodo_pago);
+    const inicioStr = (fecha_inicio ?? "").toString().trim();
+    const finStr = (fecha_fin ?? "").toString().trim();
 
     if (!Number.isInteger(cantidadNum) || cantidadNum <= 0) {
       return NextResponse.json(
@@ -122,13 +143,16 @@ export const PUT = async (request, context) => {
       );
     }
 
-    if (
-      !fecha_inicio ||
-      !fecha_fin ||
-      String(fecha_inicio) > String(fecha_fin)
-    ) {
+    if (!esFechaIsoValida(inicioStr) || !esFechaIsoValida(finStr)) {
       return NextResponse.json(
-        { error: "Las fechas de vigencia no son válidas." },
+        { error: "Debe indicar fechas válidas (AAAA-MM-DD) de vigencia." },
+        { status: 400 },
+      );
+    }
+
+    if (finStr < inicioStr) {
+      return NextResponse.json(
+        { error: "La fecha de fin no puede ser menor que la fecha de inicio." },
         { status: 400 },
       );
     }
@@ -147,35 +171,48 @@ export const PUT = async (request, context) => {
 
     const idPaquete = filasContrato[0].id_paquete_turistico;
 
-    if (idPaquete) {
-      await ejecutarConsulta(
-        `UPDATE ctss_paquetes_turisticos
-         SET cantidad_persona = ?, costo = ?, fecha_inicio = ?, fecha_fin = ?
-         WHERE id_paquete_turistico = ?;`,
-        [cantidadNum, costoNum, fecha_inicio, fecha_fin, idPaquete],
+    const actualizarEnBd = async (consultarFn) => {
+      if (idPaquete) {
+        await consultarFn(
+          `UPDATE ctss_paquetes_turisticos
+           SET cantidad_persona = ?, costo = ?, fecha_inicio = ?, fecha_fin = ?
+           WHERE id_paquete_turistico = ?;`,
+          [cantidadNum, costoNum, inicioStr, finStr, idPaquete],
+        );
+      }
+
+      const resContrato = await consultarFn(
+        `UPDATE ctss_contratos
+         SET id_metodo_pago = ?
+         WHERE id_contrato = ?;`,
+        [metodoPagoNum, idContrato],
       );
-    }
 
-    const resContrato = await ejecutarConsulta(
-      `UPDATE ctss_contratos
-       SET id_metodo_pago = ?
-       WHERE id_contrato = ?;`,
-      [metodoPagoNum, idContrato],
-    );
+      if (!resContrato?.affectedRows) {
+        throw new Error("NO_ACTUALIZADO");
+      }
 
-    if (!resContrato?.affectedRows) {
+      return resContrato.affectedRows;
+    };
+
+    const affectedRows =
+      typeof ejecutarTransaccion === "function"
+        ? await ejecutarTransaccion(actualizarEnBd)
+        : await actualizarEnBd(ejecutarConsulta);
+
+    return NextResponse.json({
+      ok: true,
+      id_contrato: idContrato,
+      affectedRows,
+    });
+  } catch (error) {
+    if (error?.message === "NO_ACTUALIZADO") {
       return NextResponse.json(
         { error: "No se pudo actualizar el contrato." },
         { status: 404 },
       );
     }
 
-    return NextResponse.json({
-      ok: true,
-      id_contrato: idContrato,
-      affectedRows: resContrato.affectedRows,
-    });
-  } catch (error) {
     console.error("Error en PUT /API/ctss_contratos/[id]:", error);
     return NextResponse.json(
       { error: "Error al actualizar el contrato." },
@@ -210,38 +247,51 @@ export const DELETE = async (_request, context) => {
 
     const idPaquete = filasContrato[0].id_paquete_turistico;
 
-    const resEliminar = await ejecutarConsulta(
-      "DELETE FROM ctss_contratos WHERE id_contrato = ?;",
-      [idContrato],
-    );
+    const eliminarEnBd = async (consultarFn) => {
+      const resEliminar = await consultarFn(
+        "DELETE FROM ctss_contratos WHERE id_contrato = ?;",
+        [idContrato],
+      );
 
-    if (!resEliminar?.affectedRows) {
+      if (!resEliminar?.affectedRows) {
+        throw new Error("NO_ELIMINADO");
+      }
+
+      if (idPaquete) {
+        try {
+          await consultarFn(
+            "DELETE FROM ctss_paquetes_turisticos WHERE id_paquete_turistico = ?;",
+            [idPaquete],
+          );
+        } catch (errPaquete) {
+          console.warn(
+            "No se eliminó el paquete turístico asociado:",
+            errPaquete?.message,
+          );
+        }
+      }
+
+      return resEliminar.affectedRows;
+    };
+
+    const affectedRows =
+      typeof ejecutarTransaccion === "function"
+        ? await ejecutarTransaccion(eliminarEnBd)
+        : await eliminarEnBd(ejecutarConsulta);
+
+    return NextResponse.json({
+      ok: true,
+      id_contrato: idContrato,
+      affectedRows,
+    });
+  } catch (error) {
+    if (error?.message === "NO_ELIMINADO") {
       return NextResponse.json(
         { error: "No se pudo eliminar el contrato." },
         { status: 404 },
       );
     }
 
-    if (idPaquete) {
-      try {
-        await ejecutarConsulta(
-          "DELETE FROM ctss_paquetes_turisticos WHERE id_paquete_turistico = ?;",
-          [idPaquete],
-        );
-      } catch (errPaquete) {
-        console.warn(
-          "No se eliminó el paquete turístico asociado:",
-          errPaquete?.message,
-        );
-      }
-    }
-
-    return NextResponse.json({
-      ok: true,
-      id_contrato: idContrato,
-      affectedRows: resEliminar.affectedRows,
-    });
-  } catch (error) {
     if (error?.code === "ER_ROW_IS_REFERENCED_2" || error?.errno === 1451) {
       return NextResponse.json(
         {

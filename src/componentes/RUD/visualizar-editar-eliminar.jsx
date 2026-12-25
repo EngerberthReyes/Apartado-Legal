@@ -42,6 +42,40 @@ const formatearFechaCorta = (fecha) => {
   return texto.split("T")[0];
 };
 
+const formatearFechaInputIso = (fecha) => {
+  if (!fecha) return "";
+
+  if (fecha instanceof Date && !Number.isNaN(fecha.getTime())) {
+    const anio = fecha.getFullYear();
+    const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+    const dia = String(fecha.getDate()).padStart(2, "0");
+    return `${anio}-${mes}-${dia}`;
+  }
+
+  const texto = String(fecha).trim();
+  const matchIso = texto.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (matchIso) {
+    const [, anio, mes, dia] = matchIso;
+    return `${anio}-${mes}-${dia}`;
+  }
+
+  const matchLatam = texto.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
+  if (matchLatam) {
+    const [, dia, mes, anio] = matchLatam;
+    return `${anio}-${mes}-${dia}`;
+  }
+
+  const parsed = new Date(texto);
+  if (!Number.isNaN(parsed.getTime())) {
+    const anio = parsed.getFullYear();
+    const mes = String(parsed.getMonth() + 1).padStart(2, "0");
+    const dia = String(parsed.getDate()).padStart(2, "0");
+    return `${anio}-${mes}-${dia}`;
+  }
+
+  return "";
+};
+
 const ui = {
   backdrop: {
     display: "flex",
@@ -155,6 +189,15 @@ const ui = {
     margin: 0,
     fontSize: "0.85rem",
     color: "#fca5a5",
+  },
+  errorBanner: {
+    margin: "0.75rem 0 0",
+    padding: "0.75rem 1rem",
+    borderRadius: "10px",
+    backgroundColor: "#ef444422",
+    border: "1px solid #ef444466",
+    color: "#fecaca",
+    fontSize: "0.9rem",
   },
   actions: {
     display: "flex",
@@ -289,6 +332,7 @@ const EditarContrato = ({
 
   const [fechaActual, setFechaActual] = useState("");
   const [id, setId] = useState(null);
+  const [errorGuardar, setErrorGuardar] = useState("");
 
   const listaEditar = Array.isArray(editar) ? editar : [];
   const contratoActual = listaEditar[0] ?? null;
@@ -300,13 +344,14 @@ const EditarContrato = ({
 
   useEffect(() => {
     if (contratoActual) {
+      setErrorGuardar("");
       setId(contratoActual.id_contrato ?? null);
       reset({
         cantidad_persona: contratoActual.cantidad_persona ?? "",
         id_metodo_pago: contratoActual.id_metodo_pago ?? 2,
         costo: contratoActual.costo ?? "",
-        fecha_inicio: formatearFechaCorta(contratoActual.fecha_inicio),
-        fecha_fin: formatearFechaCorta(contratoActual.fecha_fin),
+        fecha_inicio: formatearFechaInputIso(contratoActual.fecha_inicio),
+        fecha_fin: formatearFechaInputIso(contratoActual.fecha_fin),
       });
     }
   }, [contratoActual, reset]);
@@ -329,12 +374,18 @@ const EditarContrato = ({
   const onSubmit = async (datosEditados) => {
     const contratoId = id ?? contratoActual?.id_contrato;
     if (!contratoId) {
-      console.error("No se encontró el ID del contrato a editar.");
+      setErrorGuardar("No se encontró el ID del contrato a editar.");
       return;
     }
 
+    setErrorGuardar("");
+
     try {
-      await axios.put(`/API/ctss_contratos/${contratoId}`, datosEditados);
+      await axios.put(`/API/ctss_contratos/${contratoId}`, {
+        ...datosEditados,
+        fecha_inicio: formatearFechaInputIso(datosEditados.fecha_inicio),
+        fecha_fin: formatearFechaInputIso(datosEditados.fecha_fin),
+      });
       if (typeof handleClick === "function") {
         handleClick();
       }
@@ -344,6 +395,11 @@ const EditarContrato = ({
       reset();
     } catch (error) {
       console.error("Error al actualizar el contrato:", error);
+      setErrorGuardar(
+        error?.response?.data?.error ||
+          error?.message ||
+          "Error al actualizar el contrato.",
+      );
     }
   };
 
@@ -550,6 +606,16 @@ const EditarContrato = ({
                       </section>
                     </section>
                   </section>
+
+                  {errorGuardar && (
+                    <p
+                      role="alert"
+                      className={stylesContrato.errorInput}
+                      style={ui.errorBanner}
+                    >
+                      {errorGuardar}
+                    </p>
+                  )}
 
                   <section style={ui.actions}>
                     <button

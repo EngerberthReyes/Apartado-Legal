@@ -604,23 +604,21 @@ const ListadoDemandas = ({
       );
     };
 
-    return (demandasLocales ?? [])
-      .filter((elemento) => {
-        if (!elemento || typeof elemento !== "object") return false;
-        if (!coincideTipo(elemento)) return false;
-        if (!termino) return true;
+    return (demandasLocales ?? []).filter((elemento) => {
+      if (!elemento || typeof elemento !== "object") return false;
+      if (!coincideTipo(elemento)) return false;
+      if (!termino) return true;
 
-        return CAMPOS_BUSQUEDA.some((campo) => {
-          const valorCampo =
-            campo === "tipo_contrato"
-              ? `${obtenerClasificacionDemanda(elemento)} ${obtenerValorColumna(elemento, campo)}`
-              : obtenerValorColumna(elemento, campo);
-          return String(valorCampo ?? "")
-            .toLowerCase()
-            .includes(termino);
-        });
-      })
-      .reverse();
+      return CAMPOS_BUSQUEDA.some((campo) => {
+        const valorCampo =
+          campo === "tipo_contrato"
+            ? `${obtenerClasificacionDemanda(elemento)} ${obtenerValorColumna(elemento, campo)}`
+            : obtenerValorColumna(elemento, campo);
+        return String(valorCampo ?? "")
+          .toLowerCase()
+          .includes(termino);
+      });
+    });
   }, [demandasLocales, textFiltrado, esServicios, esSeguros]);
 
   const hayFilas = elementosFiltrados.length > 0;
@@ -849,11 +847,11 @@ const ListadoDemandas = ({
     <>
       Sin resultados para{" "}
       <strong>
-        &quot;
+        "
         {textFiltrado.length > 24
           ? `${textFiltrado.substring(0, 24)}...`
           : textFiltrado}
-        &quot;
+        "
       </strong>
     </>
   ) : (
